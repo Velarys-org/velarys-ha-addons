@@ -701,10 +701,8 @@ describe('relevé d’activité de la session', () => {
     expect(status.history[0]).toMatchObject({ activityCount: 1 });
     expect(status.history[0]).not.toHaveProperty('activity');
     const events = await svc.activityOf(status.history[0]!.id);
-    expect(events!.map((e) => [e.kind, e.label])).toEqual([
-      ['page', '/config/integrations/dashboard'],
-      ['request', 'GET /frontend_latest/app.js'],
-    ]);
+    // Le client ne voit que pages et sections ; le central reçoit tout.
+    expect(events!.map((e) => [e.kind, e.label])).toEqual([['page', '/config/integrations/dashboard']]);
     expect(closed).toEqual([2]);
   });
 });

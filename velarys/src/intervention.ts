@@ -1,7 +1,7 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
-import { ActivityLog, createTap, VISIBLE_KINDS, type ActivityEvent } from './activity.js';
+import { ActivityLog, CLIENT_KINDS, createTap, type ActivityEvent } from './activity.js';
 import { createSessionCert, type SessionCert } from './cert.js';
 import type { HaActions, HaLocale } from './ha-actions.js';
 import { log } from './log.js';
@@ -58,12 +58,12 @@ export interface SessionRecord {
   activity?: ActivityEvent[];
 }
 
-/** Ce que le panneau reçoit d'une session : sans le relevé, demandé à part, mais avec son compte. */
+/** Ce que le panneau reçoit d'une session : sans le relevé, demandé à part, mais avec son compte (pages et sections). */
 export type SessionSummary = Omit<SessionRecord, 'activity'> & { activityCount: number };
 
 const summary = (s: SessionRecord): SessionSummary => {
   const { activity, ...rest } = s;
-  return { ...rest, activityCount: (activity ?? []).filter((e) => VISIBLE_KINDS.includes(e.kind)).length };
+  return { ...rest, activityCount: (activity ?? []).filter((e) => CLIENT_KINDS.includes(e.kind)).length };
 };
 
 export interface InterventionStore {
@@ -420,11 +420,14 @@ export class InterventionService {
     await this.save().catch(() => undefined);
   }
 
-  /** Relevé d'une session (en cours ou passée), pour le panneau. */
+  /** Relevé d'une session (en cours ou passée), tel que le client le voit : pages et sections. */
   async activityOf(sessionId: string): Promise<ActivityEvent[] | null> {
     const store = await this.getStore();
-    if (store.active?.id === sessionId) return this.activity?.snapshot() ?? store.active.activity ?? [];
-    return store.history.find((s) => s.id === sessionId)?.activity ?? null;
+    const events =
+      store.active?.id === sessionId
+        ? (this.activity?.snapshot() ?? store.active.activity ?? [])
+        : (store.history.find((s) => s.id === sessionId)?.activity ?? null);
+    return events ? events.filter((e) => CLIENT_KINDS.includes(e.kind)) : null;
   }
 
   private schedule(expiresAt: Date): void {

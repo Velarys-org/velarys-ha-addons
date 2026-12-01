@@ -17,6 +17,12 @@ import { constants as zc, createInflateRaw, type InflateRaw } from 'node:zlib';
 export type ActivityKind = 'page' | 'section' | 'action' | 'request' | 'ws';
 /** Ce qui s'affiche par défaut ; `request` et `ws` sont le détail technique, derrière « Tout afficher ». */
 export const VISIBLE_KINDS: readonly ActivityKind[] = ['page', 'section', 'action'];
+/**
+ * Ce que voit le client, première version (décision d'Arnaud, 01/12/2026) : les pages et sections
+ * seulement. Requêtes et commandes brutes inquiètent plus qu'elles ne rassurent ; le relevé complet
+ * reste chez Velarys.
+ */
+export const CLIENT_KINDS: readonly ActivityKind[] = ['page', 'section'];
 
 export interface ActivityEvent {
   at: string;

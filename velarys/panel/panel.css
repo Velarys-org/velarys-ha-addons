@@ -1328,16 +1328,6 @@ a.btn {
   color: var(--ink-2);
 }
 
-.activity-list li.activity-action {
-  border-left-color: var(--mint-ink);
-  color: var(--ink);
-}
-
-.activity-list li.activity-request,
-.activity-list li.activity-ws {
-  opacity: 0.7;
-}
-
 .activity-list time {
   color: var(--ink-3);
   font-variant-numeric: tabular-nums;
@@ -1350,15 +1340,3 @@ a.btn {
   color: var(--ink-3);
   font-size: 0.75rem;
 }
-
-.activity-all {
-  margin-top: 6px;
-  padding: 2px 0;
-  border: 0;
-  background: none;
-  color: var(--mint-ink);
-  font: inherit;
-  font-size: 0.86rem;
-  cursor: pointer;
-}
-

@@ -95,8 +95,10 @@ ici : ce dépôt ne porte ni chemin local, ni infrastructure, ni donnée client.
   masqué par défaut. HA est une application d'une seule page : une navigation n'envoie rien au
   serveur, d'où des sections déduites plutôt que des URL. Jamais relevés : le message `auth` du
   WebSocket, les paramètres d'URL, une valeur saisie (seuls quelques champs d'identifiants sont
-  repris). Gardé sur disque pendant la session, joint scellé à la fin, visible par le client sous
-  chaque session close (« Ce que Velarys a fait »). Le fil d'une demande se relit toutes les 5 s.
+  repris). Gardé sur disque pendant la session, joint scellé à la fin. **Le client n'en voit que
+  les pages et sections** (`CLIENT_KINDS`, tri fait sur l'agent), sous chaque session close
+  (« Ce que Velarys a consulté ») : requêtes et commandes brutes inquiétaient plus qu'elles ne
+  rassuraient (décision d'Arnaud, 01/12/2026). Le relevé complet ne va qu'au central. Le fil d'une demande se relit toutes les 5 s.
 - **`velarys/apparmor.txt` confine l'agent** (note de sécurité 8/8) : lecture de `/app`, écriture dans
   `/data` seulement, aucun programme lancé hors Node, d'où l'`ENTRYPOINT` direct du `Dockerfile` (sans
   le `docker-entrypoint.sh` de l'image, qui passe par un shell). Toute fonction qui touche un nouveau

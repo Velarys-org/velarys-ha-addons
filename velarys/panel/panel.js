@@ -58,9 +58,7 @@ const T = {
     closeReason: { expired: 'Durée écoulée', customer: 'Arrêtée par vous', restart: 'Close au redémarrage', velarys: 'Terminée par Velarys' },
     connectedAt: (at) => `Velarys connecté à ${at}`,
     notConnected: 'Velarys ne s’est pas connecté',
-    activityTitle: (n) => `Ce que Velarys a fait (${n})`,
-    activityAll: (n) => `Tout afficher (${n} de plus)`,
-    activityLess: 'Masquer le détail technique',
+    activityTitle: (n) => `Ce que Velarys a consulté (${n})`,
     activityError: 'Le relevé ne peut pas s’afficher pour l’instant.',
     activityKind: { page: 'Page', section: 'Section', action: 'Action', request: 'HTTP', ws: 'WS' },
     followTitle: 'La lettre de Velarys',
@@ -183,9 +181,7 @@ const T = {
     closeReason: { expired: 'Time is up', customer: 'Stopped by you', restart: 'Closed on restart', velarys: 'Finished by Velarys' },
     connectedAt: (at) => `Velarys connected at ${at}`,
     notConnected: 'Velarys did not connect',
-    activityTitle: (n) => `What Velarys did (${n})`,
-    activityAll: (n) => `Show everything (${n} more)`,
-    activityLess: 'Hide technical detail',
+    activityTitle: (n) => `What Velarys looked at (${n})`,
     activityError: 'The record cannot be shown right now.',
     activityKind: { page: 'Page', section: 'Section', action: 'Action', request: 'HTTP', ws: 'WS' },
     followTitle: 'The Velarys newsletter',
@@ -776,10 +772,9 @@ function renderSession() {
   $('session-stop').hidden = phase !== 'active';
 }
 
-const VISIBLE_ACTIVITY = ['page', 'section', 'action'];
 const fmtSeconds = new Intl.DateTimeFormat(t.date, { timeStyle: 'medium' });
 
-/** Relevé d'une session, chargé à l'ouverture du volet : pages, sections, actions ; le reste à la demande. */
+/** Relevé d'une session, chargé à l'ouverture du volet : les pages et sections ouvertes par Velarys. */
 function activityBlock(s) {
   const box = document.createElement('details');
   box.className = 'activity-more';
@@ -787,16 +782,10 @@ function activityBlock(s) {
   summary.textContent = t.activityTitle(s.activityCount);
   const list = document.createElement('ul');
   list.className = 'activity-list';
-  const toggle = document.createElement('button');
-  toggle.type = 'button';
-  toggle.className = 'activity-all';
-  toggle.hidden = true;
   let events = null;
-  let all = false;
   const render = () => {
-    const shown = events.filter((e) => all || VISIBLE_ACTIVITY.includes(e.kind));
     list.replaceChildren(
-      ...shown.map((e) => {
+      ...events.map((e) => {
         const li = document.createElement('li');
         li.className = `activity-${e.kind}`;
         const time = document.createElement('time');
@@ -806,19 +795,12 @@ function activityBlock(s) {
         kind.className = 'activity-kind';
         kind.textContent = t.activityKind[e.kind] || e.kind;
         const label = document.createElement('span');
-        label.textContent = e.detail ? `${e.label} · ${e.detail}` : e.label;
+        label.textContent = e.label;
         li.append(time, kind, label);
         return li;
       }),
     );
-    const hidden = events.length - events.filter((e) => VISIBLE_ACTIVITY.includes(e.kind)).length;
-    toggle.hidden = hidden === 0;
-    toggle.textContent = all ? t.activityLess : t.activityAll(hidden);
   };
-  toggle.addEventListener('click', () => {
-    all = !all;
-    render();
-  });
   box.addEventListener('toggle', async () => {
     if (!box.open || events) return;
     try {
@@ -828,7 +810,7 @@ function activityBlock(s) {
       list.replaceChildren(Object.assign(document.createElement('li'), { textContent: t.activityError }));
     }
   });
-  box.append(summary, list, toggle);
+  box.append(summary, list);
   return box;
 }
 
