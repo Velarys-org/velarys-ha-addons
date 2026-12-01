@@ -2,6 +2,7 @@ import {
   HUB_PATHS,
   INTERVENTION_CLOSE_SCHEMA_V1,
   INTERVENTION_OPEN_SCHEMA_V1,
+  interventionActivityKind,
   interventionPasswordKind,
   privateKeyFromPem,
   sealText,
@@ -81,15 +82,26 @@ export function centralReporter(deps: CentralReporterDeps) {
       throw new Error(res.kind === 'rejected' ? `${res.error}: ${res.message}` : `central injoignable: ${res.detail}`);
     },
 
-    /** Lève si la fin n'a pas été remise (à renvoyer plus tard). Une session inconnue du central est réglée. */
+    /**
+     * Lève si la fin n'a pas été remise (à renvoyer plus tard). Une session inconnue du central est
+     * réglée. Le relevé d'activité part avec elle, scellé pour le central.
+     */
     async closed(session: SessionRecord): Promise<void> {
       const identity = await enrolled();
+      let sealedActivity: InterventionCloseRequest['sealedActivity'];
+      if (session.activity?.length) {
+        const sealKey = await resolveSealKey(deps.centralUrl, deps.fetchImpl);
+        if (sealKey.ok) {
+          sealedActivity = await sealText(sealKey.value, JSON.stringify(session.activity), identity.hubId, interventionActivityKind(session.id));
+        }
+      }
       const body: InterventionCloseRequest = {
         schema: INTERVENTION_CLOSE_SCHEMA_V1,
         sessionId: session.id,
         closedAt: session.closedAt ?? new Date().toISOString(),
         reason: session.closeReason ?? 'restart',
         firstConnectedAt: session.firstConnectedAt,
+        ...(sealedActivity ? { sealedActivity } : {}),
       };
       const res = await post<InterventionCloseResponse>(deps.centralUrl, HUB_PATHS.interventionClose, body, {
         privateKey: privateKeyFromPem(identity.privateKeyPem),

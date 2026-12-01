@@ -451,12 +451,37 @@ export declare const InterventionOpenResponse: Type.TObject<{
     }>, Type.TNull]>;
 }>;
 export type InterventionOpenResponse = Type.Static<typeof InterventionOpenResponse>;
+/**
+ * Ce qu'a fait le compte de maintenance pendant la session, relevé par le relais du hub : pages
+ * chargées, sections ouvertes, actions ; `request` et `ws` sont le détail technique, masqué par défaut.
+ * Visible par le client (panneau) et par Velarys (central, scellé).
+ */
+export declare const InterventionActivityEvent: Type.TObject<{
+    at: Type.TString;
+    kind: Type.TUnion<[Type.TLiteral<"page">, Type.TLiteral<"section">, Type.TLiteral<"action">, Type.TLiteral<"request">, Type.TLiteral<"ws">]>;
+    label: Type.TString;
+    detail: Type.TOptional<Type.TString>;
+}>;
+export type InterventionActivityEvent = Type.Static<typeof InterventionActivityEvent>;
+export declare const InterventionActivity: Type.TArray<Type.TObject<{
+    at: Type.TString;
+    kind: Type.TUnion<[Type.TLiteral<"page">, Type.TLiteral<"section">, Type.TLiteral<"action">, Type.TLiteral<"request">, Type.TLiteral<"ws">]>;
+    label: Type.TString;
+    detail: Type.TOptional<Type.TString>;
+}>>;
+export type InterventionActivity = Type.Static<typeof InterventionActivity>;
 export declare const InterventionCloseRequest: Type.TObject<{
     schema: Type.TLiteral<"velarys.intervention-close/1">;
     sessionId: Type.TString;
     closedAt: Type.TString;
     reason: Type.TUnion<[Type.TLiteral<"expired">, Type.TLiteral<"customer">, Type.TLiteral<"restart">, Type.TLiteral<"velarys">]>;
     firstConnectedAt: Type.TUnion<[Type.TString, Type.TNull]>;
+    /** Relevé de la session (`InterventionActivity` en JSON), scellé pour le central. */
+    sealedActivity: Type.TOptional<Type.TObject<{
+        kid: Type.TString;
+        enc: Type.TString;
+        ct: Type.TString;
+    }>>;
 }>;
 export type InterventionCloseRequest = Type.Static<typeof InterventionCloseRequest>;
 export declare const InterventionCloseResponse: Type.TObject<{

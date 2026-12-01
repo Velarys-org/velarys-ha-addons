@@ -32,6 +32,8 @@ export interface RelayOptions {
   port?: number;
   /** Appelé à chaque connexion entrante établie (TLS compris). */
   onConnect?: () => void;
+  /** Lecteur passif d'une connexion (`activity.ts`) : il reçoit une copie du flux entrant, rien de plus. */
+  tap?: () => (chunk: Buffer) => void;
   now?: () => Date;
 }
 
@@ -69,6 +71,16 @@ export async function startRelay(options: RelayOptions): Promise<Relay> {
     });
     client.on('error', (error) => log.debug('Relais : connexion entrante en erreur', { detail: error.message }));
     upstream.on('error', (error) => log.warning('Relais : Home Assistant injoignable', { detail: error.message }));
+    const feed = options.tap?.();
+    if (feed) {
+      client.on('data', (chunk: Buffer) => {
+        try {
+          feed(chunk);
+        } catch {
+          /* le relevé ne gêne jamais le flux */
+        }
+      });
+    }
     client.pipe(upstream).pipe(client);
     try {
       options.onConnect?.();

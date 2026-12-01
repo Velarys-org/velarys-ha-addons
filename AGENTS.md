@@ -88,7 +88,15 @@ ici : ce dépôt ne porte ni chemin local, ni infrastructure, ni donnée client.
   demande de type `intervention` créée par le central : le fil de la session, dans « Vos demandes »,
   relié depuis la carte de session. **Seule exception à « rien de libre, aucune commande »** : le
   message type `intervention_done` de ce fil fait fermer la session par l'agent (relevé toutes les
-  30 s pendant la session, raison `velarys`) ; il ne peut que retirer un accès.
+  10 s pendant la session, raison `velarys`) ; il ne peut que retirer un accès.
+  **Relevé d'activité** (`src/activity.ts`) : le relais lit une **copie** du flux en clair (rien
+  n'est modifié ni retardé) et note pages chargées, sections ouvertes (commandes propres à une page,
+  hors lectures des 3 premières secondes du frontend) et actions ; le reste est du détail technique,
+  masqué par défaut. HA est une application d'une seule page : une navigation n'envoie rien au
+  serveur, d'où des sections déduites plutôt que des URL. Jamais relevés : le message `auth` du
+  WebSocket, les paramètres d'URL, une valeur saisie (seuls quelques champs d'identifiants sont
+  repris). Gardé sur disque pendant la session, joint scellé à la fin, visible par le client sous
+  chaque session close (« Ce que Velarys a fait »). Le fil d'une demande se relit toutes les 5 s.
 - **`velarys/apparmor.txt` confine l'agent** (note de sécurité 8/8) : lecture de `/app`, écriture dans
   `/data` seulement, aucun programme lancé hors Node, d'où l'`ENTRYPOINT` direct du `Dockerfile` (sans
   le `docker-entrypoint.sh` de l'image, qui passe par un shell). Toute fonction qui touche un nouveau

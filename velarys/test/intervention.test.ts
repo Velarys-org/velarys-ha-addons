@@ -3,6 +3,7 @@ import {
   generateHubKeyPair,
   generateSealKeyPair,
   HUB_PATHS,
+  interventionActivityKind,
   interventionPasswordKind,
   openSealedText,
   publicKeyFromJwk,
@@ -596,8 +597,12 @@ describe('remise au central', () => {
     expect(await openSealedText(seal.privateKey, open.sealedNote, hubId, 'intervention')).toBe('Le volet du salon reste bloqué.');
     expect(JSON.stringify(open)).not.toContain('volet');
 
-    await reporter.closed({ ...session, closedAt: '2026-12-01T09:30:00.000Z', closeReason: 'customer', firstConnectedAt: '2026-12-01T09:05:00.000Z' });
-    expect(sent[1]!.body as InterventionCloseRequest).toMatchObject({ sessionId: session.id, reason: 'customer', firstConnectedAt: '2026-12-01T09:05:00.000Z' });
+    const activity = [{ at: '2026-12-01T09:10:00.000Z', kind: 'action' as const, label: 'Service cover.open_cover', detail: 'cover.salon' }];
+    await reporter.closed({ ...session, closedAt: '2026-12-01T09:30:00.000Z', closeReason: 'customer', firstConnectedAt: '2026-12-01T09:05:00.000Z', activity });
+    const close = sent[1]!.body as InterventionCloseRequest;
+    expect(close).toMatchObject({ sessionId: session.id, reason: 'customer', firstConnectedAt: '2026-12-01T09:05:00.000Z' });
+    expect(JSON.stringify(close)).not.toContain('cover.salon');
+    expect(JSON.parse(await openSealedText(seal.privateKey, close.sealedActivity!, hubId, interventionActivityKind(session.id)))).toEqual(activity);
   });
 });
 
@@ -663,5 +668,43 @@ describe('fil de l’intervention et fin par Velarys', () => {
     expect(s.ha.maintenance!.is_active).toBe(false);
     expect(s.reasons).toEqual(['velarys']);
     expect(s.notes.at(-1)).toMatch(/^Velarys a terminé l’intervention à \d\d:\d\d\. Son accès est coupé\./);
+  });
+});
+
+describe('relevé d’activité de la session', () => {
+  it('le relais alimente le relevé ; il suit la session close et se relit pour le panneau', async () => {
+    const ha = new FakeHa();
+    let store: InterventionStore = { accountUserId: null, active: null, history: [], available: true, unreported: [] };
+    let tap: (() => (chunk: Buffer) => void) | null = null;
+    const closed: number[] = [];
+    const svc = new InterventionService({
+      ha: { ...createHaActions(async () => ha.ws(), { pollMs: 1 }), notify: async () => undefined, logbook: async () => undefined },
+      startRelay: async (_cert, _onConnect, t) => {
+        tap = t;
+        return { port: 8443, stats: () => ({ open: 0, firstConnectedAt: null }), stop: async () => undefined };
+      },
+      loadStore: async () => structuredClone(store),
+      saveStore: async (s) => {
+        store = structuredClone(s);
+      },
+      onClosed: async (s) => void closed.push(s.activity?.length ?? 0),
+    });
+    await svc.open(HOUR, { id: null, name: null });
+    await svc.settled();
+    const feed = tap!();
+    feed(Buffer.from('GET /config/integrations/dashboard HTTP/1.1\r\nHost: x\r\n\r\nGET /frontend_latest/app.js HTTP/1.1\r\nHost: x\r\n\r\n'));
+    const live = await svc.status();
+    expect(live.session).toMatchObject({ activityCount: 1 });
+    expect(live.session).not.toHaveProperty('activity');
+    await svc.close('customer');
+    const status = await svc.status();
+    expect(status.history[0]).toMatchObject({ activityCount: 1 });
+    expect(status.history[0]).not.toHaveProperty('activity');
+    const events = await svc.activityOf(status.history[0]!.id);
+    expect(events!.map((e) => [e.kind, e.label])).toEqual([
+      ['page', '/config/integrations/dashboard'],
+      ['request', 'GET /frontend_latest/app.js'],
+    ]);
+    expect(closed).toEqual([2]);
   });
 });

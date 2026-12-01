@@ -20,5 +20,7 @@ export declare function canonicalInterventionStatement(s: InterventionStatement)
 /** Signature Ed25519 de la déclaration, en base64url (86 caractères). */
 export declare function signInterventionStatement(privateKey: KeyObject, s: InterventionStatement): string;
 export declare function verifyInterventionStatement(publicKey: KeyObject, s: InterventionStatement, signature: string): boolean;
+/** `kind` HPKE (données associées) du relevé d'activité de la session. */
+export declare const interventionActivityKind: (sessionId: string) => string;
 /** `kind` HPKE (données associées) du mot de passe de la session : l'enveloppe ne s'ouvre qu'ici. */
 export declare const interventionPasswordKind: (sessionId: string) => string;

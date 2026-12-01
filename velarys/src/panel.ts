@@ -173,6 +173,11 @@ export function createPanelServer(options: PanelOptions): Server {
           const opener = { id: headerValue(req, 'x-remote-user-id'), name: headerValue(req, 'x-remote-user-display-name') };
           return sendIntervention(res, await intervention.open(body.durationSec, opener, (body.note as string | null | undefined) ?? null), 202);
         }
+        const activity = /^\/api\/intervention\/([0-9a-f-]{36})\/activity$/i.exec(path);
+        if (activity && req.method === 'GET') {
+          const events = await intervention.activityOf(activity[1]!);
+          return events ? send(res, 200, { events }) : send(res, 404, { error: 'not_found' });
+        }
         if (path === '/api/intervention/close' && req.method === 'POST') {
           if (!writable(req)) return send(res, 403, { error: 'forbidden' });
           return sendIntervention(res, await intervention.close('customer'));

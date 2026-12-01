@@ -1,6 +1,7 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
+import { ActivityLog, createTap, VISIBLE_KINDS, type ActivityEvent } from './activity.js';
 import { createSessionCert, type SessionCert } from './cert.js';
 import type { HaActions, HaLocale } from './ha-actions.js';
 import { log } from './log.js';
@@ -53,7 +54,17 @@ export interface SessionRecord {
   closeReason: CloseReason | null;
   /** Demande `intervention` créée par le central : son fil porte les messages des deux côtés. */
   ticketId?: string | null;
+  /** Ce qu'a fait le compte de maintenance, relevé par le relais (`activity.ts`). */
+  activity?: ActivityEvent[];
 }
+
+/** Ce que le panneau reçoit d'une session : sans le relevé, demandé à part, mais avec son compte. */
+export type SessionSummary = Omit<SessionRecord, 'activity'> & { activityCount: number };
+
+const summary = (s: SessionRecord): SessionSummary => {
+  const { activity, ...rest } = s;
+  return { ...rest, activityCount: (activity ?? []).filter((e) => VISIBLE_KINDS.includes(e.kind)).length };
+};
 
 export interface InterventionStore {
   /** Identifiant HA du compte de maintenance, pour le retrouver sans se fier au seul nom. */
@@ -68,7 +79,7 @@ export interface InterventionStore {
 
 const emptyStore = (): InterventionStore => ({ accountUserId: null, active: null, history: [], available: false, unreported: [] });
 
-export interface SessionView extends SessionRecord {
+export interface SessionView extends SessionSummary {
   connected: boolean;
 }
 
@@ -77,7 +88,7 @@ export interface InterventionStatus {
   available: boolean;
   phase: Phase;
   session: SessionView | null;
-  history: SessionRecord[];
+  history: SessionSummary[];
   /** Échec de la dernière ouverture, effacé à la suivante. */
   error: InterventionError | null;
   durations: readonly number[];
@@ -92,7 +103,7 @@ export interface Opener {
 
 export interface InterventionDeps {
   ha: HaActions;
-  startRelay(cert: SessionCert, onConnect: () => void): Promise<Relay>;
+  startRelay(cert: SessionCert, onConnect: () => void, tap: () => (chunk: Buffer) => void): Promise<Relay>;
   /**
    * Le tunnel de ce hub est-il prêt ? Par défaut, la dernière réponse du central au battement
    * (`setAvailability`) ; remplaçable pour les essais.
@@ -187,6 +198,8 @@ export class InterventionService {
   private relay: Relay | null = null;
   private timer: NodeJS.Timeout | null = null;
   private donePoll: NodeJS.Timeout | null = null;
+  private activity: ActivityLog | null = null;
+  private activitySave: NodeJS.Timeout | null = null;
   private retryTimer: NodeJS.Timeout | null = null;
   private lastError: InterventionError | null = null;
   private store: InterventionStore | null = null;
@@ -285,14 +298,13 @@ export class InterventionService {
     if (this.phase === 'active' && store.active && new Date(store.active.expiresAt) <= this.now()) {
       await this.close('expired');
     }
-    const session = store.active
-      ? { ...store.active, connected: (this.relay?.stats().open ?? 0) > 0 }
-      : null;
+    const active = store.active ? { ...store.active, activity: this.activity?.snapshot() ?? store.active.activity ?? [] } : null;
+    const session = active ? { ...summary(active), connected: (this.relay?.stats().open ?? 0) > 0 } : null;
     return {
       available: this.isAvailable(),
       phase: this.phase,
       session,
-      history: store.history,
+      history: store.history.map(summary),
       error: this.lastError,
       durations: DURATIONS_SEC,
     };
@@ -339,9 +351,14 @@ export class InterventionService {
       return fail('backup_failed', (error as Error).message);
     }
 
+    this.activity = new ActivityLog(() => this.now());
     const cert = createSessionCert({ notBefore: new Date(openedAt.getTime() - 5 * 60_000), notAfter: new Date(expiresAt.getTime() + 3600_000) });
     try {
-      this.relay = await this.deps.startRelay(cert, () => void this.onConnect());
+      this.relay = await this.deps.startRelay(
+        cert,
+        () => void this.onConnect(),
+        () => createTap(this.activity!),
+      );
     } catch (error) {
       return fail('relay_failed', (error as Error).message);
     }
@@ -388,9 +405,26 @@ export class InterventionService {
     store.active = session;
     await this.save();
     this.phase = 'active';
+    // Le relevé est gardé sur disque au fil de l'eau : un redémarrage en pleine session ne le perd pas.
+    this.activitySave = setInterval(() => void this.saveActivity(), 15_000);
+    this.activitySave.unref?.();
     this.schedule(expiresAt);
     log.info('Intervention ouverte', { session: session.id, until: session.expiresAt, certSha256: cert.sha256 });
     await this.tell(m.logOpened(opener.name, time(session.expiresAt)), m.opened(opener.name, time(session.expiresAt)));
+  }
+
+  private async saveActivity(): Promise<void> {
+    const store = await this.getStore();
+    if (!store.active || !this.activity?.takeChanged()) return;
+    store.active.activity = this.activity.snapshot();
+    await this.save().catch(() => undefined);
+  }
+
+  /** Relevé d'une session (en cours ou passée), pour le panneau. */
+  async activityOf(sessionId: string): Promise<ActivityEvent[] | null> {
+    const store = await this.getStore();
+    if (store.active?.id === sessionId) return this.activity?.snapshot() ?? store.active.activity ?? [];
+    return store.history.find((s) => s.id === sessionId)?.activity ?? null;
   }
 
   private schedule(expiresAt: Date): void {
@@ -445,6 +479,8 @@ export class InterventionService {
     this.timer = null;
     if (this.donePoll) clearInterval(this.donePoll);
     this.donePoll = null;
+    if (this.activitySave) clearInterval(this.activitySave);
+    this.activitySave = null;
     await this.relay?.stop().catch(() => undefined);
     this.relay = null;
     this.tunnelToken = null;
@@ -459,6 +495,8 @@ export class InterventionService {
     if (!session) return;
     session.closedAt = this.now().toISOString();
     session.closeReason = reason;
+    if (this.activity) session.activity = this.activity.snapshot();
+    this.activity = null;
     store.history = [session, ...store.history].slice(0, HISTORY_MAX);
     store.active = null;
     await this.save();
@@ -511,6 +549,8 @@ export class InterventionService {
   async shutdown(): Promise<void> {
     if (this.timer) clearTimeout(this.timer);
     if (this.donePoll) clearInterval(this.donePoll);
+    if (this.activitySave) clearInterval(this.activitySave);
+    await this.saveActivity().catch(() => undefined);
     if (this.retryTimer) clearTimeout(this.retryTimer);
     await this.relay?.stop().catch(() => undefined);
     this.relay = null;

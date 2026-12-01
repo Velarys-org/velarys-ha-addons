@@ -14,6 +14,8 @@ export function verifyInterventionStatement(publicKey, s, signature) {
         return false;
     }
 }
+/** `kind` HPKE (données associées) du relevé d'activité de la session. */
+export const interventionActivityKind = (sessionId) => `intervention-activity:${sessionId}`;
 /** `kind` HPKE (données associées) du mot de passe de la session : l'enveloppe ne s'ouvre qu'ici. */
 export const interventionPasswordKind = (sessionId) => `intervention-password:${sessionId}`;
 //# sourceMappingURL=intervention.js.map

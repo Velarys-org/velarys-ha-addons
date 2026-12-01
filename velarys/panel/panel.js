@@ -58,6 +58,11 @@ const T = {
     closeReason: { expired: 'Durée écoulée', customer: 'Arrêtée par vous', restart: 'Close au redémarrage', velarys: 'Terminée par Velarys' },
     connectedAt: (at) => `Velarys connecté à ${at}`,
     notConnected: 'Velarys ne s’est pas connecté',
+    activityTitle: (n) => `Ce que Velarys a fait (${n})`,
+    activityAll: (n) => `Tout afficher (${n} de plus)`,
+    activityLess: 'Masquer le détail technique',
+    activityError: 'Le relevé ne peut pas s’afficher pour l’instant.',
+    activityKind: { page: 'Page', section: 'Section', action: 'Action', request: 'HTTP', ws: 'WS' },
     followTitle: 'La lettre de Velarys',
     letterText: 'Nos chantiers et nos conseils, un e-mail par mois au plus.',
     socialsTitle: 'Nous suivre',
@@ -178,6 +183,11 @@ const T = {
     closeReason: { expired: 'Time is up', customer: 'Stopped by you', restart: 'Closed on restart', velarys: 'Finished by Velarys' },
     connectedAt: (at) => `Velarys connected at ${at}`,
     notConnected: 'Velarys did not connect',
+    activityTitle: (n) => `What Velarys did (${n})`,
+    activityAll: (n) => `Show everything (${n} more)`,
+    activityLess: 'Hide technical detail',
+    activityError: 'The record cannot be shown right now.',
+    activityKind: { page: 'Page', section: 'Section', action: 'Action', request: 'HTTP', ws: 'WS' },
     followTitle: 'The Velarys newsletter',
     letterText: 'Our projects and tips, one email a month at most.',
     socialsTitle: 'Follow us',
@@ -766,6 +776,62 @@ function renderSession() {
   $('session-stop').hidden = phase !== 'active';
 }
 
+const VISIBLE_ACTIVITY = ['page', 'section', 'action'];
+const fmtSeconds = new Intl.DateTimeFormat(t.date, { timeStyle: 'medium' });
+
+/** Relevé d'une session, chargé à l'ouverture du volet : pages, sections, actions ; le reste à la demande. */
+function activityBlock(s) {
+  const box = document.createElement('details');
+  box.className = 'activity-more';
+  const summary = document.createElement('summary');
+  summary.textContent = t.activityTitle(s.activityCount);
+  const list = document.createElement('ul');
+  list.className = 'activity-list';
+  const toggle = document.createElement('button');
+  toggle.type = 'button';
+  toggle.className = 'activity-all';
+  toggle.hidden = true;
+  let events = null;
+  let all = false;
+  const render = () => {
+    const shown = events.filter((e) => all || VISIBLE_ACTIVITY.includes(e.kind));
+    list.replaceChildren(
+      ...shown.map((e) => {
+        const li = document.createElement('li');
+        li.className = `activity-${e.kind}`;
+        const time = document.createElement('time');
+        time.dateTime = e.at;
+        time.textContent = fmtSeconds.format(new Date(e.at));
+        const kind = document.createElement('span');
+        kind.className = 'activity-kind';
+        kind.textContent = t.activityKind[e.kind] || e.kind;
+        const label = document.createElement('span');
+        label.textContent = e.detail ? `${e.label} · ${e.detail}` : e.label;
+        li.append(time, kind, label);
+        return li;
+      }),
+    );
+    const hidden = events.length - events.filter((e) => VISIBLE_ACTIVITY.includes(e.kind)).length;
+    toggle.hidden = hidden === 0;
+    toggle.textContent = all ? t.activityLess : t.activityAll(hidden);
+  };
+  toggle.addEventListener('click', () => {
+    all = !all;
+    render();
+  });
+  box.addEventListener('toggle', async () => {
+    if (!box.open || events) return;
+    try {
+      events = (await api('GET', `api/intervention/${s.id}/activity`)).events;
+      render();
+    } catch {
+      list.replaceChildren(Object.assign(document.createElement('li'), { textContent: t.activityError }));
+    }
+  });
+  box.append(summary, list, toggle);
+  return box;
+}
+
 function historyItem(s) {
   const li = document.createElement('li');
   const row = document.createElement('div');
@@ -794,6 +860,7 @@ function historyItem(s) {
   reason.textContent = t.closeReason[s.closeReason] || '';
   foot.append(reason);
   main.append(head, text, foot);
+  if (s.activityCount > 0) main.append(activityBlock(s));
   row.append(mark, main);
   li.append(row);
   return li;

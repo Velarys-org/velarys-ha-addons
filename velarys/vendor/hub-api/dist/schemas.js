@@ -290,12 +290,26 @@ export const InterventionOpenResponse = Type.Object({
     /** Jeton du connecteur du tunnel de ce hub ; `null` = central de développement, sans tunnel. */
     tunnel: Type.Union([Type.Object({ token: Type.String({ minLength: 20, maxLength: 4096 }) }, strict), Type.Null()]),
 }, strict);
+/**
+ * Ce qu'a fait le compte de maintenance pendant la session, relevé par le relais du hub : pages
+ * chargées, sections ouvertes, actions ; `request` et `ws` sont le détail technique, masqué par défaut.
+ * Visible par le client (panneau) et par Velarys (central, scellé).
+ */
+export const InterventionActivityEvent = Type.Object({
+    at: Type.String({ format: 'date-time' }),
+    kind: Type.Union([Type.Literal('page'), Type.Literal('section'), Type.Literal('action'), Type.Literal('request'), Type.Literal('ws')]),
+    label: Type.String({ maxLength: 200 }),
+    detail: Type.Optional(Type.String({ maxLength: 300 })),
+}, strict);
+export const InterventionActivity = Type.Array(InterventionActivityEvent, { maxItems: 1000 });
 export const InterventionCloseRequest = Type.Object({
     schema: Type.Literal(INTERVENTION_CLOSE_SCHEMA_V1),
     sessionId: Type.String({ format: 'uuid' }),
     closedAt: Type.String({ format: 'date-time' }),
     reason: InterventionCloseReason,
     firstConnectedAt: Type.Union([Type.String({ format: 'date-time' }), Type.Null()]),
+    /** Relevé de la session (`InterventionActivity` en JSON), scellé pour le central. */
+    sealedActivity: Type.Optional(Type.Object({ kid: B64u(16, 16), enc: B64u(43, 43), ct: B64u(22, 1_000_000) }, strict)),
 }, strict);
 export const InterventionCloseResponse = Type.Object({ closed: Type.Literal(true) }, strict);
 /** Clé publique de scellement du central. Lue seulement hors production : en production, elle est épinglée. */

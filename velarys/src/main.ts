@@ -55,9 +55,9 @@ const tickets = new TicketService({
 const reporter = centralReporter({ centralUrl: options.central_url, loadIdentity: () => loadIdentity() });
 intervention = new InterventionService({
   ha: createHaActions(() => openHaWs(token)),
-  startRelay: async (cert, onConnect) => {
+  startRelay: async (cert, onConnect, tap) => {
     const core = await supervisor.data<{ port?: number; ssl?: boolean }>('/core/info');
-    return startRelay({ cert, onConnect, upstream: { host: 'homeassistant', port: core?.port ?? 8123, tls: core?.ssl === true } });
+    return startRelay({ cert, onConnect, tap, upstream: { host: 'homeassistant', port: core?.port ?? 8123, tls: core?.ssl === true } });
   },
   onOpened: (info) => reporter.opened(info),
   onTicket: (ticketId, text, createdAt) => tickets.rememberIntervention(ticketId, text, createdAt),
