@@ -98,7 +98,14 @@ ici : ce dépôt ne porte ni chemin local, ni infrastructure, ni donnée client.
   repris). Gardé sur disque pendant la session, joint scellé à la fin. **Le client n'en voit que
   les pages et sections** (`CLIENT_KINDS`, tri fait sur l'agent), sous chaque session close
   (« Ce que Velarys a consulté ») : requêtes et commandes brutes inquiétaient plus qu'elles ne
-  rassuraient (décision d'Arnaud, 01/12/2026). Le relevé complet ne va qu'au central. Le fil d'une demande se relit toutes les 5 s.
+  rassuraient (décision d'Arnaud, 01/12/2026). Le relevé complet ne va qu'au central.
+  **Intervenants autorisés** (décision d'Arnaud, 01/12/2026) : le relais exige un certificat client
+  (TLS mutuel) et n'accepte que les clés de la liste du hub, **signée par une passkey de gérant**
+  (`manager` dans `PINNED_REPLY_KEYS`) et vérifiée ici (`intervention-central.ts`, `technicians`) :
+  ce hub, pas plus ancienne que la liste appliquée. Un central compromis ne peut ni ajouter quelqu'un
+  ni rejouer une ancienne liste. Sans liste non vide, l'intervention n'est pas offerte. Une nouvelle
+  liste coupe aussitôt les connexions d'un intervenant retiré. Le client voit le prénom de qui est
+  connecté (« Julien, de Velarys ») ; le relevé note qui a fait quoi. Le fil d'une demande se relit toutes les 5 s.
 - **`velarys/apparmor.txt` confine l'agent** (note de sécurité 8/8) : lecture de `/app`, écriture dans
   `/data` seulement, un seul programme lancé hors Node, d'où l'`ENTRYPOINT` direct du `Dockerfile`
   (sans le `docker-entrypoint.sh` de l'image, qui passe par un shell). Ce programme est

@@ -6,7 +6,8 @@ import { createSessionCert, type SessionCert } from './cert.js';
 import type { HaActions, HaLocale } from './ha-actions.js';
 import { log } from './log.js';
 import { INTERVENTION_FILE } from './paths.js';
-import type { Relay } from './relay.js';
+import type { Technician } from '@velarys/hub-api';
+import type { AuthorizedPeer, Relay } from './relay.js';
 import type { Tunnel, TunnelState } from './tunnel.js';
 
 /**
@@ -57,6 +58,8 @@ export interface SessionRecord {
   ticketId?: string | null;
   /** Ce qu'a fait le compte de maintenance, relevé par le relais (`activity.ts`). */
   activity?: ActivityEvent[];
+  /** Prénoms des intervenants qui se sont connectés (TLS mutuel du relais). */
+  connectedBy?: string[];
 }
 
 /** Ce que le panneau reçoit d'une session : sans le relevé, demandé à part, mais avec son compte (pages et sections). */
@@ -76,12 +79,19 @@ export interface InterventionStore {
   available: boolean;
   /** Fins de session pas encore remises au central, renvoyées au battement suivant. */
   unreported: SessionRecord[];
+  /**
+   * Intervenants autorisés, d'après la dernière liste signée par une passkey de gérant et vérifiée
+   * sur ce hub. `null` = aucune liste : le relais refuse toute connexion.
+   */
+  technicians?: { issuedAt: string; technicians: Technician[] } | null;
 }
 
-const emptyStore = (): InterventionStore => ({ accountUserId: null, active: null, history: [], available: false, unreported: [] });
+const emptyStore = (): InterventionStore => ({ accountUserId: null, active: null, history: [], available: false, unreported: [], technicians: null });
 
 export interface SessionView extends SessionSummary {
   connected: boolean;
+  /** Intervenants connectés en ce moment. */
+  connectedNow: string[];
 }
 
 /** Ce que le panneau affiche. */
@@ -106,7 +116,15 @@ export interface Opener {
 
 export interface InterventionDeps {
   ha: HaActions;
-  startRelay(cert: SessionCert, onConnect: () => void, tap: () => (chunk: Buffer) => void): Promise<Relay>;
+  startRelay(
+    cert: SessionCert,
+    hooks: {
+      /** TLS mutuel : l'intervenant de cette clé, s'il est sur la liste signée. */
+      authorize: (spkiSha256: string) => AuthorizedPeer | null;
+      onConnect: (peer: AuthorizedPeer | null) => void;
+      tap: (peer: AuthorizedPeer | null) => (chunk: Buffer) => void;
+    },
+  ): Promise<Relay>;
   /**
    * Le tunnel de ce hub est-il prêt ? Par défaut, la dernière réponse du central au battement
    * (`setAvailability`) ; remplaçable pour les essais.
@@ -163,9 +181,9 @@ const MESSAGES = {
     opened: (by: string | null, until: string) =>
       `Accès ouvert à Velarys jusqu’à ${until}${by ? `, autorisé par ${by}` : ''}. Pour l’arrêter avant : panneau Velarys, « Terminer maintenant ».`,
     logOpened: (by: string | null, until: string) => `intervention autorisée jusqu’à ${until}${by ? ` par ${by}` : ''}`,
-    connected: (since: string, until: string) =>
-      `Velarys est connecté depuis ${since}. L’accès se coupe tout seul à ${until}.`,
-    logConnected: 'Velarys s’est connecté',
+    connected: (name: string | null, since: string, until: string) =>
+      `${name ? `${name}, de Velarys,` : 'Velarys'} est connecté depuis ${since}. L’accès se coupe tout seul à ${until}.`,
+    logConnected: (name: string | null) => (name ? `${name}, de Velarys, s’est connecté` : 'Velarys s’est connecté'),
     closed: (at: string) => `Intervention terminée à ${at}. L’accès de Velarys est coupé.`,
     closedByVelarys: (at: string) => `Velarys a terminé l’intervention à ${at}. Son accès est coupé. Ses explications sont dans le panneau Velarys.`,
     logClosed: {
@@ -183,8 +201,9 @@ const MESSAGES = {
     opened: (by: string | null, until: string) =>
       `Velarys has access until ${until}${by ? `, allowed by ${by}` : ''}. To stop it earlier: Velarys panel, “End now”.`,
     logOpened: (by: string | null, until: string) => `intervention allowed until ${until}${by ? ` by ${by}` : ''}`,
-    connected: (since: string, until: string) => `Velarys has been connected since ${since}. Access ends on its own at ${until}.`,
-    logConnected: 'Velarys connected',
+    connected: (name: string | null, since: string, until: string) =>
+      `${name ? `${name}, from Velarys,` : 'Velarys'} has been connected since ${since}. Access ends on its own at ${until}.`,
+    logConnected: (name: string | null) => (name ? `${name}, from Velarys, connected` : 'Velarys connected'),
     closed: (at: string) => `Intervention ended at ${at}. Velarys no longer has access.`,
     closedByVelarys: (at: string) => `Velarys finished the intervention at ${at} and no longer has access. Details are in the Velarys panel.`,
     logClosed: {
@@ -227,8 +246,32 @@ export class InterventionService {
     return this.storeLoad;
   }
 
+  /** Offerte si le central dit le tunnel prêt **et** si une liste signée autorise au moins un intervenant. */
   private isAvailable(): boolean {
-    return this.deps.available ? this.deps.available() : (this.store?.available ?? false);
+    if (this.deps.available) return this.deps.available();
+    return (this.store?.available ?? false) && (this.store?.technicians?.technicians.length ?? 0) > 0;
+  }
+
+  /**
+   * Nouvelle liste d'intervenants, déjà vérifiée (signature de gérant, ce hub, pas plus ancienne). Les
+   * connexions d'un intervenant retiré sont coupées sur-le-champ.
+   */
+  async setTechnicians(list: { issuedAt: string; technicians: Technician[] }): Promise<void> {
+    const store = await this.getStore();
+    if (store.technicians?.issuedAt === list.issuedAt) return;
+    store.technicians = list;
+    await this.save();
+    log.info('Intervenants autorisés mis à jour', { count: list.technicians.length, issuedAt: list.issuedAt });
+    this.relay?.recheck();
+  }
+
+  techniciansIssuedAt(): string | null {
+    return this.store?.technicians?.issuedAt ?? null;
+  }
+
+  private authorize(spki: string): AuthorizedPeer | null {
+    const t = this.store?.technicians?.technicians.find((x) => x.spkiSha256 === spki);
+    return t ? { id: t.id, name: t.name } : null;
   }
 
   /** Réponse du central au battement : le tunnel de ce hub est-il prêt ? */
@@ -241,9 +284,14 @@ export class InterventionService {
   }
 
   /** Ce que le battement dit de l'intervention : état technique, sans qui ni quoi. */
-  heartbeatState(): { active: boolean; until: string | null; connected: boolean } {
+  heartbeatState(): { active: boolean; until: string | null; connected: boolean; techniciansIssuedAt: string | null } {
     const session = this.phase === 'active' ? this.store?.active : null;
-    return { active: Boolean(session), until: session?.expiresAt ?? null, connected: (this.relay?.stats().open ?? 0) > 0 };
+    return {
+      active: Boolean(session),
+      until: session?.expiresAt ?? null,
+      connected: (this.relay?.stats().open ?? 0) > 0,
+      techniciansIssuedAt: this.techniciansIssuedAt(),
+    };
   }
 
   /** Renvoie au central les fins de session qu'il n'a pas reçues (appelé après chaque battement). */
@@ -305,7 +353,8 @@ export class InterventionService {
       await this.close('expired');
     }
     const active = store.active ? { ...store.active, activity: this.activity?.snapshot() ?? store.active.activity ?? [] } : null;
-    const session = active ? { ...summary(active), connected: (this.relay?.stats().open ?? 0) > 0 } : null;
+    const stats = this.relay?.stats();
+    const session = active ? { ...summary(active), connected: (stats?.open ?? 0) > 0, connectedNow: stats?.connected ?? [] } : null;
     return {
       available: this.isAvailable(),
       phase: this.phase,
@@ -363,11 +412,11 @@ export class InterventionService {
     this.activity = new ActivityLog(() => this.now());
     const cert = createSessionCert({ notBefore: new Date(openedAt.getTime() - 5 * 60_000), notAfter: new Date(expiresAt.getTime() + 3600_000) });
     try {
-      this.relay = await this.deps.startRelay(
-        cert,
-        () => void this.onConnect(),
-        () => createTap(this.activity!),
-      );
+      this.relay = await this.deps.startRelay(cert, {
+        authorize: (spki) => this.authorize(spki),
+        onConnect: (peer) => void this.onConnect(peer),
+        tap: (peer) => createTap(this.activity!, peer ? { by: peer.name } : {}),
+      });
     } catch (error) {
       return fail('relay_failed', (error as Error).message);
     }
@@ -465,15 +514,22 @@ export class InterventionService {
     }
   }
 
-  private async onConnect(): Promise<void> {
+  /** Première connexion d'un intervenant pendant la session : le client est prévenu, avec son prénom. */
+  private async onConnect(peer: AuthorizedPeer | null): Promise<void> {
     const store = await this.getStore();
     const session = store.active;
-    if (!session || session.firstConnectedAt) return;
-    session.firstConnectedAt = this.now().toISOString();
+    if (!session) return;
+    const name = peer?.name ?? null;
+    const known = session.connectedBy ?? [];
+    const firstOfSession = !session.firstConnectedAt;
+    if (!firstOfSession && (!name || known.includes(name))) return;
+    const now = this.now().toISOString();
+    session.firstConnectedAt ??= now;
+    if (name && !known.includes(name)) session.connectedBy = [...known, name];
     await this.save();
-    log.info('Intervention : Velarys connecté', { session: session.id });
+    log.info('Intervention : intervenant connecté', { session: session.id, name });
     const { m, time } = await this.texts();
-    await this.tell(m.logConnected, m.connected(time(session.firstConnectedAt), time(session.expiresAt)));
+    await this.tell(m.logConnected(name), m.connected(name, time(now), time(session.expiresAt)));
   }
 
   /** Ferme la session en cours : relais arrêté, compte désactivé, client prévenu. */

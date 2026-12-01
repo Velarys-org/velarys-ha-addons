@@ -56,7 +56,9 @@ const T = {
     },
     interventionsTitle: 'Vos interventions',
     closeReason: { expired: 'Durée écoulée', customer: 'Arrêtée par vous', restart: 'Close au redémarrage', velarys: 'Terminée par Velarys' },
-    connectedAt: (at) => `Velarys connecté à ${at}`,
+    connectedAt: (at, names) => `${names && names.length ? `${names.join(' et ')}, de Velarys,` : 'Velarys'} connecté à ${at}`,
+    connectedTitle: (names) =>
+      names.length ? `${names.join(' et ')}, de Velarys, ${names.length > 1 ? 'sont connectés' : 'est connecté'}` : 'Velarys est connecté',
     notConnected: 'Velarys ne s’est pas connecté',
     activityTitle: (n) => `Ce que Velarys a consulté (${n})`,
     activityError: 'Le relevé ne peut pas s’afficher pour l’instant.',
@@ -179,7 +181,9 @@ const T = {
     },
     interventionsTitle: 'Your interventions',
     closeReason: { expired: 'Time is up', customer: 'Stopped by you', restart: 'Closed on restart', velarys: 'Finished by Velarys' },
-    connectedAt: (at) => `Velarys connected at ${at}`,
+    connectedAt: (at, names) => `${names && names.length ? `${names.join(' and ')}, from Velarys,` : 'Velarys'} connected at ${at}`,
+    connectedTitle: (names) =>
+      names.length ? `${names.join(' and ')}, from Velarys, ${names.length > 1 ? 'are' : 'is'} connected` : 'Velarys is connected',
     notConnected: 'Velarys did not connect',
     activityTitle: (n) => `What Velarys looked at (${n})`,
     activityError: 'The record cannot be shown right now.',
@@ -767,7 +771,8 @@ function renderSession() {
   card.hidden = !state;
   if (!state) return;
   card.dataset.state = state === 'endedByVelarys' ? 'ended' : state;
-  $('session-title').textContent = t.session[state][0];
+  $('session-title').textContent =
+    state === 'connected' && session ? t.connectedTitle(session.connectedNow && session.connectedNow.length ? session.connectedNow : session.connectedBy || []) : t.session[state][0];
   $('session-text').textContent = text || (typeof t.session[state][1] === 'string' ? t.session[state][1] : '');
   $('session-stop').hidden = phase !== 'active';
 }
@@ -834,7 +839,7 @@ function historyItem(s) {
   head.append(when, length);
   const text = document.createElement('span');
   text.className = 'row-text';
-  text.textContent = s.firstConnectedAt ? t.connectedAt(hhmm(s.firstConnectedAt)) : t.notConnected;
+  text.textContent = s.firstConnectedAt ? t.connectedAt(hhmm(s.firstConnectedAt), s.connectedBy) : t.notConnected;
   const foot = document.createElement('span');
   foot.className = 'row-foot';
   const reason = document.createElement('span');

@@ -56,9 +56,9 @@ const tickets = new TicketService({
 const reporter = centralReporter({ centralUrl: options.central_url, loadIdentity: () => loadIdentity() });
 intervention = new InterventionService({
   ha: createHaActions(() => openHaWs(token)),
-  startRelay: async (cert, onConnect, tap) => {
+  startRelay: async (cert, hooks) => {
     const core = await supervisor.data<{ port?: number; ssl?: boolean }>('/core/info');
-    return startRelay({ cert, onConnect, tap, upstream: { host: 'homeassistant', port: core?.port ?? 8123, tls: core?.ssl === true } });
+    return startRelay({ cert, ...hooks, upstream: { host: 'homeassistant', port: core?.port ?? 8123, tls: core?.ssl === true } });
   },
   onOpened: (info) => reporter.opened(info),
   startTunnel: (token) => startTunnel(token),
@@ -100,6 +100,9 @@ await run({
   interventionState: () => intervention?.heartbeatState(),
   onBeat: async (response) => {
     await intervention?.setAvailability(response.interventionAvailable === true);
+    // Intervenants autorisés : vérifiés ici (signature de gérant) avant d'ouvrir le relais à quiconque.
+    const list = await reporter.technicians(response.technicians, intervention?.techniciansIssuedAt() ?? null);
+    if (list) await intervention?.setTechnicians(list);
     await intervention?.retryReports();
   },
 });

@@ -188,6 +188,8 @@ export declare const HeartbeatV1: Type.TObject<{
         active: Type.TBoolean;
         until: Type.TUnion<[Type.TString, Type.TNull]>;
         connected: Type.TBoolean;
+        /** Date de la liste d'intervenants que le hub applique ; `null` = aucune. */
+        techniciansIssuedAt: Type.TOptional<Type.TUnion<[Type.TString, Type.TNull]>>;
     }>>;
 }>;
 export type HeartbeatV1 = Type.Static<typeof HeartbeatV1>;
@@ -199,6 +201,11 @@ export declare const HeartbeatResponse: Type.TObject<{
      * l'intervention qu'à cette condition. Un état, pas une commande : rien ne s'ouvre sans le client.
      */
     interventionAvailable: Type.TOptional<Type.TBoolean>;
+    /**
+     * Intervenants autorisés sur ce hub, signés par une passkey de gérant (contrat 0.6.0). Le hub ne
+     * l'applique qu'après avoir vérifié la signature contre les passkeys épinglées.
+     */
+    technicians: Type.TOptional<Type.TUnknown>;
 }>;
 export type HeartbeatResponse = Type.Static<typeof HeartbeatResponse>;
 export declare const HealthResponse: Type.TObject<{
@@ -400,6 +407,7 @@ export declare const ReplyKeysResponse: Type.TObject<{
         publicKey: Type.TString;
         rpIdHash: Type.TString;
         originHash: Type.TString;
+        manager: Type.TOptional<Type.TBoolean>;
     }>>;
 }>;
 export type ReplyKeysResponse = Type.Static<typeof ReplyKeysResponse>;
@@ -458,6 +466,8 @@ export type InterventionOpenResponse = Type.Static<typeof InterventionOpenRespon
  */
 export declare const InterventionActivityEvent: Type.TObject<{
     at: Type.TString;
+    /** Prénom de l'intervenant dont la connexion a produit l'événement. */
+    by: Type.TOptional<Type.TString>;
     kind: Type.TUnion<[Type.TLiteral<"page">, Type.TLiteral<"section">, Type.TLiteral<"action">, Type.TLiteral<"request">, Type.TLiteral<"ws">]>;
     label: Type.TString;
     detail: Type.TOptional<Type.TString>;
@@ -465,6 +475,8 @@ export declare const InterventionActivityEvent: Type.TObject<{
 export type InterventionActivityEvent = Type.Static<typeof InterventionActivityEvent>;
 export declare const InterventionActivity: Type.TArray<Type.TObject<{
     at: Type.TString;
+    /** Prénom de l'intervenant dont la connexion a produit l'événement. */
+    by: Type.TOptional<Type.TString>;
     kind: Type.TUnion<[Type.TLiteral<"page">, Type.TLiteral<"section">, Type.TLiteral<"action">, Type.TLiteral<"request">, Type.TLiteral<"ws">]>;
     label: Type.TString;
     detail: Type.TOptional<Type.TString>;
@@ -476,6 +488,8 @@ export declare const InterventionCloseRequest: Type.TObject<{
     closedAt: Type.TString;
     reason: Type.TUnion<[Type.TLiteral<"expired">, Type.TLiteral<"customer">, Type.TLiteral<"restart">, Type.TLiteral<"velarys">]>;
     firstConnectedAt: Type.TUnion<[Type.TString, Type.TNull]>;
+    /** Prénoms des intervenants qui se sont connectés pendant la session. */
+    connectedBy: Type.TOptional<Type.TArray<Type.TString>>;
     /** Relevé de la session (`InterventionActivity` en JSON), scellé pour le central. */
     sealedActivity: Type.TOptional<Type.TObject<{
         kid: Type.TString;
@@ -503,3 +517,23 @@ export declare const HubError: Type.TObject<{
     message: Type.TString;
 }>;
 export type HubError = Type.Static<typeof HubError>;
+/** Liste signée d'intervenants (`technicians.ts`), telle qu'elle voyage. */
+export declare const SignedTechnicianListSchema: Type.TObject<{
+    statement: Type.TObject<{
+        v: Type.TLiteral<1>;
+        kind: Type.TLiteral<"velarys.technicians/1">;
+        hubId: Type.TString;
+        issuedAt: Type.TString;
+        technicians: Type.TArray<Type.TObject<{
+            id: Type.TString;
+            name: Type.TString;
+            spkiSha256: Type.TString;
+        }>>;
+    }>;
+    assertion: Type.TObject<{
+        credentialId: Type.TString;
+        authenticatorData: Type.TString;
+        clientDataJSON: Type.TString;
+        signature: Type.TString;
+    }>;
+}>;

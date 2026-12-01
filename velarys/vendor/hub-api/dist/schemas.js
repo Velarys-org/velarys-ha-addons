@@ -149,6 +149,8 @@ export const HeartbeatV1 = Type.Object({
         active: Type.Boolean(),
         until: Type.Union([Type.String({ format: 'date-time' }), Type.Null()]),
         connected: Type.Boolean(),
+        /** Date de la liste d'intervenants que le hub applique ; `null` = aucune. */
+        techniciansIssuedAt: Type.Optional(Type.Union([Type.String({ format: 'date-time' }), Type.Null()])),
     }, { additionalProperties: false })),
 }, { additionalProperties: false });
 export const HeartbeatResponse = Type.Object({
@@ -162,6 +164,11 @@ export const HeartbeatResponse = Type.Object({
      * l'intervention qu'à cette condition. Un état, pas une commande : rien ne s'ouvre sans le client.
      */
     interventionAvailable: Type.Optional(Type.Boolean()),
+    /**
+     * Intervenants autorisés sur ce hub, signés par une passkey de gérant (contrat 0.6.0). Le hub ne
+     * l'applique qu'après avoir vérifié la signature contre les passkeys épinglées.
+     */
+    technicians: Type.Optional(Type.Unknown()),
 });
 export const HealthResponse = Type.Object({
     status: Type.Literal('ok'),
@@ -242,6 +249,7 @@ export const ReplyKeysResponse = Type.Object({
         publicKey: B64u(40, 512),
         rpIdHash: B64u(43, 43),
         originHash: B64u(43, 43),
+        manager: Type.Optional(Type.Boolean()),
     }, strict), { maxItems: 16 }),
 }, strict);
 /**
@@ -297,6 +305,8 @@ export const InterventionOpenResponse = Type.Object({
  */
 export const InterventionActivityEvent = Type.Object({
     at: Type.String({ format: 'date-time' }),
+    /** Prénom de l'intervenant dont la connexion a produit l'événement. */
+    by: Type.Optional(Type.String({ maxLength: 40 })),
     kind: Type.Union([Type.Literal('page'), Type.Literal('section'), Type.Literal('action'), Type.Literal('request'), Type.Literal('ws')]),
     label: Type.String({ maxLength: 200 }),
     detail: Type.Optional(Type.String({ maxLength: 300 })),
@@ -308,6 +318,8 @@ export const InterventionCloseRequest = Type.Object({
     closedAt: Type.String({ format: 'date-time' }),
     reason: InterventionCloseReason,
     firstConnectedAt: Type.Union([Type.String({ format: 'date-time' }), Type.Null()]),
+    /** Prénoms des intervenants qui se sont connectés pendant la session. */
+    connectedBy: Type.Optional(Type.Array(Type.String({ maxLength: 40 }), { maxItems: 20 })),
     /** Relevé de la session (`InterventionActivity` en JSON), scellé pour le central. */
     sealedActivity: Type.Optional(Type.Object({ kid: B64u(16, 16), enc: B64u(43, 43), ct: B64u(22, 1_000_000) }, strict)),
 }, strict);
@@ -344,4 +356,24 @@ export const HubError = Type.Object({
     error: HubErrorCode,
     message: Type.String(),
 });
+/** Liste signée d'intervenants (`technicians.ts`), telle qu'elle voyage. */
+export const SignedTechnicianListSchema = Type.Object({
+    statement: Type.Object({
+        v: Type.Literal(1),
+        kind: Type.Literal('velarys.technicians/1'),
+        hubId: Type.String({ format: 'uuid' }),
+        issuedAt: Type.String({ format: 'date-time' }),
+        technicians: Type.Array(Type.Object({
+            id: Type.String({ format: 'uuid' }),
+            name: Type.String({ minLength: 1, maxLength: 40 }),
+            spkiSha256: Type.String({ minLength: 64, maxLength: 64, pattern: '^[0-9a-f]+$' }),
+        }, strict), { maxItems: 20 }),
+    }, strict),
+    assertion: Type.Object({
+        credentialId: B64u(16, 1024),
+        authenticatorData: B64u(48, 4096),
+        clientDataJSON: B64u(32, 8192),
+        signature: B64u(32, 1024),
+    }, strict),
+}, strict);
 //# sourceMappingURL=schemas.js.map

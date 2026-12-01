@@ -408,12 +408,12 @@ __metadata:
 
 "@velarys/hub-api@file:./vendor/hub-api::locator=velarys-ha-addon%40workspace%3A.":
   version: 0.6.0
-  resolution: "@velarys/hub-api@file:./vendor/hub-api#./vendor/hub-api::hash=54e9f7&locator=velarys-ha-addon%40workspace%3A."
+  resolution: "@velarys/hub-api@file:./vendor/hub-api#./vendor/hub-api::hash=f11d34&locator=velarys-ha-addon%40workspace%3A."
   dependencies:
     "@hpke/core": "npm:1.10.1"
     http-message-signatures: "npm:1.0.6"
     typebox: "npm:^1.4.7"
-  checksum: 10c0/e69cf18950a5eb031c1438e2fc9d7b89185a35e35458ae164ebd64c8d4c66572cc7ad52ea935fc4ac4fd4e6f280e94c3022f912b8e679d4f32afa58403f8d7de
+  checksum: 10c0/cdb6a6b7076890ef6e1661105c55677a8025f381eba10790f3949c1359521576a0771299e5bf4b50296f1b497235d460d533082ef19e0864f22284505b414a53
   languageName: node
   linkType: hard
 

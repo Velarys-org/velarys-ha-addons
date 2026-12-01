@@ -3,6 +3,11 @@ import {
   INTERVENTION_CLOSE_SCHEMA_V1,
   INTERVENTION_OPEN_SCHEMA_V1,
   interventionActivityKind,
+  PINNED_REPLY_KEYS,
+  SignedTechnicianListSchema,
+  verifyTechnicianList,
+  type SignedTechnicianList,
+  type Technician,
   interventionPasswordKind,
   privateKeyFromPem,
   sealText,
@@ -16,7 +21,9 @@ import type { SessionCert } from './cert.js';
 import { signedPost } from './central.js';
 import type { HubIdentity } from './identity.js';
 import type { SessionRecord } from './intervention.js';
-import { resolveSealKey } from './tickets.js';
+import { log } from './log.js';
+import { resolveReplyKeys, resolveSealKey } from './tickets.js';
+import Value from 'typebox/value';
 
 /**
  * Ce que le hub dit au central d'une intervention (contrat 0.6.0) : la preuve de l'accord du client
@@ -83,6 +90,29 @@ export function centralReporter(deps: CentralReporterDeps) {
     },
 
     /**
+     * Liste d'intervenants reçue avec la réponse au battement : appliquée seulement si elle est signée
+     * par une passkey de gérant épinglée (production) ou connue du central de test, pour ce hub, et pas
+     * plus ancienne que celle en vigueur. Renvoie la liste à appliquer, ou `null`.
+     */
+    async technicians(raw: unknown, appliedIssuedAt: string | null): Promise<{ issuedAt: string; technicians: Technician[] } | null> {
+      if (raw === undefined || raw === null) return null;
+      if (!Value.Check(SignedTechnicianListSchema, raw)) {
+        log.warning('Liste d’intervenants hors contrat, ignorée');
+        return null;
+      }
+      const signed = raw as SignedTechnicianList;
+      if (signed.statement.issuedAt === appliedIssuedAt) return null; // déjà appliquée
+      const identity = await enrolled();
+      const keys = PINNED_REPLY_KEYS[deps.centralUrl] ?? (await resolveReplyKeys(deps.centralUrl, deps.fetchImpl));
+      const verdict = verifyTechnicianList(signed, keys, { hubId: identity.hubId, appliedIssuedAt });
+      if (!verdict.ok) {
+        log.warning('Liste d’intervenants refusée', { reason: verdict.reason });
+        return null;
+      }
+      return { issuedAt: signed.statement.issuedAt, technicians: signed.statement.technicians };
+    },
+
+    /**
      * Lève si la fin n'a pas été remise (à renvoyer plus tard). Une session inconnue du central est
      * réglée. Le relevé d'activité part avec elle, scellé pour le central.
      */
@@ -101,6 +131,7 @@ export function centralReporter(deps: CentralReporterDeps) {
         closedAt: session.closedAt ?? new Date().toISOString(),
         reason: session.closeReason ?? 'restart',
         firstConnectedAt: session.firstConnectedAt,
+        ...(session.connectedBy?.length ? { connectedBy: session.connectedBy } : {}),
         ...(sealedActivity ? { sealedActivity } : {}),
       };
       const res = await post<InterventionCloseResponse>(deps.centralUrl, HUB_PATHS.interventionClose, body, {

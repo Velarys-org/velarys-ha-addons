@@ -259,17 +259,36 @@ describe('compte de maintenance', () => {
 });
 
 /** Faux relais : compte les connexions que le test simule. */
+/** Intervenants autorisés de test (liste déjà vérifiée). */
+const TECHS = {
+  issuedAt: '2026-12-01T08:00:00.000Z',
+  technicians: [{ id: '11111111-1111-4111-8111-111111111111', name: 'Julien', spkiSha256: 'ab'.repeat(32) }],
+};
+
 function fakeRelay() {
-  const state = { started: 0, stopped: 0, open: 0, connect: null as null | (() => void), certSha256: '' };
+  const state = {
+    started: 0,
+    stopped: 0,
+    open: 0,
+    connect: null as null | ((peer?: { id: string; name: string } | null) => void),
+    authorize: null as null | ((spki: string) => { id: string; name: string } | null),
+    rechecks: 0,
+    certSha256: '',
+  };
   return {
     state,
-    start: async (cert: { sha256: string }, onConnect: () => void): Promise<Relay> => {
+    start: async (
+      cert: { sha256: string },
+      hooks: { authorize: (spki: string) => { id: string; name: string } | null; onConnect: (peer: { id: string; name: string } | null) => void },
+    ): Promise<Relay> => {
       state.started += 1;
-      state.connect = onConnect;
+      state.connect = (peer) => hooks.onConnect(peer ?? null);
+      state.authorize = hooks.authorize;
       state.certSha256 = cert.sha256;
       return {
         port: 8443,
-        stats: () => ({ open: state.open, firstConnectedAt: null }),
+        stats: () => ({ open: state.open, firstConnectedAt: null, connected: [] }),
+        recheck: () => void (state.rechecks += 1),
         stop: async () => {
           state.stopped += 1;
           state.open = 0;
@@ -503,22 +522,25 @@ describe('disponibilité et fins à renvoyer', () => {
     expect((await service.status()).available).toBe(false);
     expect(await service.open(HOUR, { id: null, name: null })).toEqual({ ok: false, error: 'not_available' });
     await service.setAvailability(true);
+    // Tunnel prêt mais aucun intervenant autorisé : le relais refuserait tout, rien n'est offert.
+    expect((await service.status()).available).toBe(false);
+    await service.setTechnicians(TECHS);
     expect((await service.status()).available).toBe(true);
-    expect(saved!.available).toBe(true);
+    expect(saved!).toMatchObject({ available: true, technicians: TECHS });
   });
 
   it('dit au battement si une session est ouverte, jusqu’à quand, et si Velarys est là', async () => {
     const s = setupService();
-    expect(s.service.heartbeatState()).toEqual({ active: false, until: null, connected: false });
+    expect(s.service.heartbeatState()).toEqual({ active: false, until: null, connected: false, techniciansIssuedAt: null });
     await s.service.open(HOUR, { id: null, name: null });
     await s.service.settled();
     s.relay.state.open = 1;
-    expect(s.service.heartbeatState()).toEqual({ active: true, until: '2026-12-01T10:00:00.000Z', connected: true });
+    expect(s.service.heartbeatState()).toEqual({ active: true, until: '2026-12-01T10:00:00.000Z', connected: true, techniciansIssuedAt: null });
   });
 
   it('une fin non remise est gardée puis renvoyée', async () => {
     const ha = new FakeHa();
-    let store: InterventionStore = { accountUserId: null, active: null, history: [], available: true, unreported: [] };
+    let store: InterventionStore = { accountUserId: null, active: null, history: [], available: true, unreported: [], technicians: TECHS };
     let centralUp = false;
     const reported: string[] = [];
     const service = new InterventionService({
@@ -609,7 +631,7 @@ describe('remise au central', () => {
 describe('fil de l’intervention et fin par Velarys', () => {
   function service(options: { done?: () => boolean } = {}) {
     const ha = new FakeHa();
-    let store: InterventionStore = { accountUserId: null, active: null, history: [], available: true, unreported: [] };
+    let store: InterventionStore = { accountUserId: null, active: null, history: [], available: true, unreported: [], technicians: TECHS };
     const notes: string[] = [];
     const sent: string[] = [];
     const remembered: { id: string; text: string }[] = [];
@@ -674,14 +696,14 @@ describe('fil de l’intervention et fin par Velarys', () => {
 describe('relevé d’activité de la session', () => {
   it('le relais alimente le relevé ; il suit la session close et se relit pour le panneau', async () => {
     const ha = new FakeHa();
-    let store: InterventionStore = { accountUserId: null, active: null, history: [], available: true, unreported: [] };
+    let store: InterventionStore = { accountUserId: null, active: null, history: [], available: true, unreported: [], technicians: TECHS };
     let tap: (() => (chunk: Buffer) => void) | null = null;
     const closed: number[] = [];
     const svc = new InterventionService({
       ha: { ...createHaActions(async () => ha.ws(), { pollMs: 1 }), notify: async () => undefined, logbook: async () => undefined },
-      startRelay: async (_cert, _onConnect, t) => {
-        tap = t;
-        return { port: 8443, stats: () => ({ open: 0, firstConnectedAt: null }), stop: async () => undefined };
+      startRelay: async (_cert, hooks) => {
+        tap = () => hooks.tap(null);
+        return { port: 8443, stats: () => ({ open: 0, firstConnectedAt: null, connected: [] }), recheck: () => undefined, stop: async () => undefined };
       },
       loadStore: async () => structuredClone(store),
       saveStore: async (s) => {
@@ -710,7 +732,7 @@ describe('relevé d’activité de la session', () => {
 describe('tunnel de la session', () => {
   it('démarre avec le jeton du central et s’arrête à la fermeture', async () => {
     const ha = new FakeHa();
-    let store: InterventionStore = { accountUserId: null, active: null, history: [], available: true, unreported: [] };
+    let store: InterventionStore = { accountUserId: null, active: null, history: [], available: true, unreported: [], technicians: TECHS };
     const started: string[] = [];
     let stopped = 0;
     const svc = new InterventionService({
@@ -734,5 +756,25 @@ describe('tunnel de la session', () => {
     expect(stopped).toBe(1);
     expect((await svc.status()).tunnel).toBe('none');
     expect(JSON.stringify(store)).not.toContain('jeton-du-tunnel');
+  });
+});
+
+describe('intervenants pendant la session', () => {
+  it('le client voit qui est connecté ; une nouvelle liste fait revérifier le relais', async () => {
+    const s = setupService();
+    await s.service.open(HOUR, { id: null, name: null });
+    await s.service.settled();
+    await s.service.setTechnicians(TECHS);
+    expect(s.relay.state.authorize!('ab'.repeat(32))).toEqual({ id: TECHS.technicians[0]!.id, name: 'Julien' });
+    expect(s.relay.state.authorize!('cd'.repeat(32))).toBeNull();
+    expect(s.relay.state.rechecks).toBe(1);
+    s.relay.state.open = 1;
+    s.relay.state.connect!({ id: TECHS.technicians[0]!.id, name: 'Julien' });
+    await new Promise((r) => setTimeout(r, 10));
+    expect(s.notes.at(-1)).toMatch(/^Julien, de Velarys, est connecté depuis \d\d:\d\d\./);
+    expect(s.logbook.at(-1)).toBe('Julien, de Velarys, s’est connecté');
+    const status = await s.service.status();
+    expect(status.session).toMatchObject({ connectedBy: ['Julien'] });
+    expect(s.service.heartbeatState().techniciansIssuedAt).toBe(TECHS.issuedAt);
   });
 });

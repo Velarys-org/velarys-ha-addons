@@ -3,7 +3,8 @@ import { createHash, createPublicKey, verify } from 'node:crypto';
 export const PINNED_REPLY_KEYS = {
     'https://hub.velarys.fr': [
         // Passkey de signature de production, créée le 2026-11-24.
-        { credentialId: '-NevH_OIRmOG6jvTs6D8IA', alg: -7, publicKey: 'MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEhR1lXawlyt4seIDgFSBEsqlQdDLUWYWAfr9mS3VMJ-SIlplWjOmxe73b5WXbQEIuEs6gTV_3zsLhXxNlbB0XNQ', rpIdHash: 'SI_q2xU1aAqIvAfuFCXIe4z9KkunE4f0oqpsmlTN0RE', originHash: 'SBVEukZUORKU0xhsVZcY3qftzgZmpgcboM1LY3roUmA' },
+        // Passkey de gérant (Arnaud) : signe aussi la liste des intervenants de chaque hub.
+        { credentialId: '-NevH_OIRmOG6jvTs6D8IA', alg: -7, publicKey: 'MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEhR1lXawlyt4seIDgFSBEsqlQdDLUWYWAfr9mS3VMJ-SIlplWjOmxe73b5WXbQEIuEs6gTV_3zsLhXxNlbB0XNQ', rpIdHash: 'SI_q2xU1aAqIvAfuFCXIe4z9KkunE4f0oqpsmlTN0RE', originHash: 'SBVEukZUORKU0xhsVZcY3qftzgZmpgcboM1LY3roUmA', manager: true },
     ],
 };
 const sha256 = (data) => createHash('sha256').update(data).digest();
@@ -18,17 +19,10 @@ export function replyChallenge(s) {
 }
 export const hashForPin = (value) => b64u(sha256(value));
 /**
- * Vérifie une réponse signée pour un destinataire donné. `expected` vient du hub lui-même (son
- * identifiant, la demande et le message où la réponse est rangée) : une signature valide pour un
- * autre hub, une autre demande ou un autre message est refusée.
+ * Vérification WebAuthn d'une assertion contre un challenge attendu et des clés épinglées (niveau 2,
+ * §7.2), partagée par les réponses signées et la liste des intervenants.
  */
-export function verifySignedReply(reply, keys, expected) {
-    const { statement, assertion } = reply;
-    if (statement.v !== 1 || typeof statement.text !== 'string')
-        return { ok: false, reason: 'bad_client_data' };
-    if (statement.hubId !== expected.hubId || statement.ticketId !== expected.ticketId || statement.messageId !== expected.messageId) {
-        return { ok: false, reason: 'wrong_target' };
-    }
+export function verifyAssertion(assertion, keys, expectedChallenge) {
     const key = keys.find((k) => k.credentialId === assertion.credentialId);
     if (!key)
         return { ok: false, reason: 'unknown_key' };
@@ -42,7 +36,7 @@ export function verifySignedReply(reply, keys, expected) {
     }
     if (clientData.type !== 'webauthn.get' || clientData.crossOrigin === true)
         return { ok: false, reason: 'bad_client_data' };
-    if (clientData.challenge !== replyChallenge(statement))
+    if (clientData.challenge !== expectedChallenge)
         return { ok: false, reason: 'wrong_challenge' };
     if (typeof clientData.origin !== 'string' || hashForPin(clientData.origin) !== key.originHash) {
         return { ok: false, reason: 'wrong_origin' };
@@ -69,8 +63,23 @@ export function verifySignedReply(reply, keys, expected) {
     catch {
         valid = false;
     }
-    if (!valid)
-        return { ok: false, reason: 'bad_signature' };
-    return { ok: true, text: statement.text, key };
+    return valid ? { ok: true, key } : { ok: false, reason: 'bad_signature' };
+}
+/**
+ * Vérifie une réponse signée pour un destinataire donné. `expected` vient du hub lui-même (son
+ * identifiant, la demande et le message où la réponse est rangée) : une signature valide pour un
+ * autre hub, une autre demande ou un autre message est refusée.
+ */
+export function verifySignedReply(reply, keys, expected) {
+    const { statement, assertion } = reply;
+    if (statement.v !== 1 || typeof statement.text !== 'string')
+        return { ok: false, reason: 'bad_client_data' };
+    if (statement.hubId !== expected.hubId || statement.ticketId !== expected.ticketId || statement.messageId !== expected.messageId) {
+        return { ok: false, reason: 'wrong_target' };
+    }
+    const verdict = verifyAssertion(assertion, keys, replyChallenge(statement));
+    if (!verdict.ok)
+        return verdict;
+    return { ok: true, text: statement.text, key: verdict.key };
 }
 //# sourceMappingURL=reply-signature.js.map

@@ -49,6 +49,11 @@ export interface ReplyKey {
     rpIdHash: string;
     /** SHA-256 de l'origine de l'admin (`https://…`), base64url. */
     originHash: string;
+    /**
+     * Passkey de gérant : elle seule peut signer la liste des intervenants d'un hub (contrat 0.6.0).
+     * Une passkey d'intervenant signe des réponses, jamais une autorisation.
+     */
+    manager?: boolean;
 }
 /** Passkeys de signature épinglées, par URL de central. Vides tant qu'aucune n'est enregistrée. */
 export declare const PINNED_REPLY_KEYS: Readonly<Record<string, readonly ReplyKey[]>>;
@@ -61,6 +66,17 @@ export type ReplyVerifyFailure = 'unknown_key' | 'bad_client_data' | 'wrong_chal
 export type ReplyVerifyResult = {
     ok: true;
     text: string;
+    key: ReplyKey;
+} | {
+    ok: false;
+    reason: ReplyVerifyFailure;
+};
+/**
+ * Vérification WebAuthn d'une assertion contre un challenge attendu et des clés épinglées (niveau 2,
+ * §7.2), partagée par les réponses signées et la liste des intervenants.
+ */
+export declare function verifyAssertion(assertion: WebAuthnAssertion, keys: readonly ReplyKey[], expectedChallenge: string): {
+    ok: true;
     key: ReplyKey;
 } | {
     ok: false;

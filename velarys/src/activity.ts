@@ -26,6 +26,8 @@ export const CLIENT_KINDS: readonly ActivityKind[] = ['page', 'section'];
 
 export interface ActivityEvent {
   at: string;
+  /** Prénom de l'intervenant dont la connexion a produit l'événement (TLS mutuel du relais). */
+  by?: string;
   kind: ActivityKind;
   label: string;
   detail?: string;
@@ -51,10 +53,10 @@ export class ActivityLog {
 
   constructor(private readonly now: () => Date = () => new Date()) {}
 
-  add(kind: ActivityKind, label: string, detail?: string): void {
+  add(kind: ActivityKind, label: string, detail?: string, by?: string): void {
     const at = this.now();
     if (kind === 'section' || kind === 'page') {
-      const key = `${kind}:${label}`;
+      const key = `${by ?? ''}:${kind}:${label}`;
       const last = this.lastSeen.get(key);
       if (last !== undefined && at.getTime() - last < REPEAT_MS) return;
       this.lastSeen.set(key, at.getTime());
@@ -66,7 +68,13 @@ export class ActivityLog {
     }
     if (isVisible) this.visible += 1;
     else this.noise += 1;
-    this.events.push({ at: at.toISOString(), kind, label: label.slice(0, 200), ...(detail ? { detail: detail.slice(0, 300) } : {}) });
+    this.events.push({
+      at: at.toISOString(),
+      ...(by ? { by: by.slice(0, 40) } : {}),
+      kind,
+      label: label.slice(0, 200),
+      ...(detail ? { detail: detail.slice(0, 300) } : {}),
+    });
     this.changed = true;
   }
 
@@ -199,7 +207,8 @@ export function classifyWs(msg: unknown): { kind: ActivityKind; label: string; d
  * (masquées, éventuellement compressées par permessage-deflate) après un passage en WebSocket.
  * Toute incohérence arrête la lecture de cette connexion : le flux, lui, continue sans changement.
  */
-export function createTap(log: ActivityLog, options: { startupMs?: number; now?: () => number } = {}): (chunk: Buffer) => void {
+export function createTap(log: ActivityLog, options: { startupMs?: number; now?: () => number; by?: string } = {}): (chunk: Buffer) => void {
+  const by = options.by;
   const startupMs = options.startupMs ?? STARTUP_MS;
   const clock = options.now ?? (() => Date.now());
   let wsOpenedAt = 0;
@@ -221,7 +230,7 @@ export function createTap(log: ActivityLog, options: { startupMs?: number; now?:
       if (!e) return;
       // Lectures du démarrage de l'application : du détail technique, pas une section ouverte.
       const kind = e.kind === 'section' && clock() - wsOpenedAt < startupMs ? 'ws' : e.kind;
-      log.add(kind, e.label, e.detail);
+      log.add(kind, e.label, e.detail, by);
     } catch {
       /* message non JSON : rien à noter */
     }
@@ -275,7 +284,7 @@ export function createTap(log: ActivityLog, options: { startupMs?: number; now?:
     }
     const headers = new Map(headerLines.map((l) => [l.slice(0, l.indexOf(':')).trim().toLowerCase(), l.slice(l.indexOf(':') + 1).trim()]));
     const e = classifyHttp(match[1]!, match[2]!);
-    if (e) log.add(e.kind, e.label);
+    if (e) log.add(e.kind, e.label, undefined, by);
     if ((headers.get('upgrade') ?? '').toLowerCase() === 'websocket') {
       mode = 'ws';
       wsOpenedAt = clock();
