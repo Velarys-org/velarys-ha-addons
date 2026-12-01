@@ -60,6 +60,14 @@ intervention = new InterventionService({
     return startRelay({ cert, onConnect, upstream: { host: 'homeassistant', port: core?.port ?? 8123, tls: core?.ssl === true } });
   },
   onOpened: (info) => reporter.opened(info),
+  onTicket: (ticketId, text, createdAt) => tickets.rememberIntervention(ticketId, text, createdAt),
+  // Fin signalée par Velarys : le message type `intervention_done` dans le fil de la session.
+  velarysDone: async (session) => {
+    const list = await tickets.list();
+    if (!list.ok) return false;
+    const thread = list.value.find((t) => t.id === session.ticketId)?.thread ?? [];
+    return thread.some((m) => m.author === 'velarys' && m.template === 'intervention_done' && m.createdAt >= session.openedAt);
+  },
   onClosed: (session) => reporter.closed(session),
 });
 await intervention.recover().catch((error: Error) => log.error('Intervention : reprise au démarrage en erreur', { detail: error.message }));

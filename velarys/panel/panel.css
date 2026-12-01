@@ -274,7 +274,7 @@ h2 {
     grid-template-columns: 12px 1fr;
   }
 
-  .session .btn {
+  .session .session-actions {
     grid-column: 1 / -1;
   }
 }
@@ -1194,4 +1194,21 @@ textarea:focus {
 
 .duration input:focus-visible + span {
   box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--mint);
+}
+
+.session-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+a.btn {
+  display: inline-block;
+  text-decoration: none;
+  text-align: center;
+}
+
+/* Note facultative du client, avant le choix de la durée. */
+.note-label {
+  margin-top: 16px;
 }

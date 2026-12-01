@@ -1,7 +1,7 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import type { TicketKind } from '@velarys/hub-api';
+import type { TicketCreateKind } from '@velarys/hub-api';
 import type { InterventionError, InterventionResult, InterventionService } from './intervention.js';
 import { log } from './log.js';
 import type { TicketError, TicketResult, TicketService } from './tickets.js';
@@ -53,6 +53,7 @@ const INTERVENTION_STATUS: Record<InterventionError, number> = {
   not_available: 409,
   busy: 409,
   invalid_duration: 400,
+  note_too_long: 400,
   not_active: 409,
   backup_failed: 502,
   relay_failed: 502,
@@ -114,7 +115,7 @@ function headerValue(req: IncomingMessage, name: string): string | null {
   return typeof value === 'string' && value ? value : null;
 }
 
-export function isTicketKind(value: unknown): value is TicketKind {
+export function isTicketKind(value: unknown): value is TicketCreateKind {
   return value === 'assistance' || value === 'evolution';
 }
 
@@ -166,10 +167,11 @@ export function createPanelServer(options: PanelOptions): Server {
         if (path === '/api/intervention' && req.method === 'GET') return send(res, 200, await intervention.status());
         if (path === '/api/intervention' && req.method === 'POST') {
           if (!writable(req)) return send(res, 403, { error: 'forbidden' });
-          const body = (await readBody(req)) as { durationSec?: unknown } | null;
+          const body = (await readBody(req)) as { durationSec?: unknown; note?: unknown } | null;
           if (!body || typeof body.durationSec !== 'number') return send(res, 400, { error: 'invalid' });
+          if (body.note !== undefined && body.note !== null && typeof body.note !== 'string') return send(res, 400, { error: 'invalid' });
           const opener = { id: headerValue(req, 'x-remote-user-id'), name: headerValue(req, 'x-remote-user-display-name') };
-          return sendIntervention(res, await intervention.open(body.durationSec, opener), 202);
+          return sendIntervention(res, await intervention.open(body.durationSec, opener, (body.note as string | null | undefined) ?? null), 202);
         }
         if (path === '/api/intervention/close' && req.method === 'POST') {
           if (!writable(req)) return send(res, 403, { error: 'forbidden' });

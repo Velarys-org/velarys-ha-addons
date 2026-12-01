@@ -25,6 +25,7 @@ import {
   type SealPublicKey,
   type SignedReply,
   type TicketCreateRequest,
+  type TicketCreateKind,
   type TicketKind,
   type TicketMessage,
   type TicketSummary,
@@ -243,7 +244,7 @@ export class TicketService {
     return null;
   }
 
-  async create(kind: TicketKind, rawText: string): Promise<TicketResult<PanelTicket>> {
+  async create(kind: TicketCreateKind, rawText: string): Promise<TicketResult<PanelTicket>> {
     const text = normalize(rawText);
     const problem = this.checkText(text);
     if (problem) return { ok: false, error: problem };
@@ -269,6 +270,16 @@ export class TicketService {
     await this.writeLocal({ ...store, tickets: [{ id: ticket.id, kind, text, createdAt: ticket.createdAt }, ...store.tickets] });
     log.info('Demande envoyée au central', { ticketId: ticket.id, kind });
     return { ok: true, value: { ...ticket, text, thread: [], archived: false } };
+  }
+
+  /**
+   * Fil d'une intervention (contrat 0.6.0), créé par le central à l'ouverture : on garde ici, comme
+   * pour une demande, ce que le client a écrit, pour qu'il le relise dans le panneau.
+   */
+  async rememberIntervention(ticketId: string, text: string, createdAt: string): Promise<void> {
+    const store = await this.readLocal();
+    if (store.tickets.some((t) => t.id === ticketId)) return;
+    await this.writeLocal({ ...store, tickets: [{ id: ticketId, kind: 'intervention', text, createdAt }, ...store.tickets] });
   }
 
   /** Ajoute un message du client au fil d'une demande ouverte, scellé comme le premier. */

@@ -71,6 +71,12 @@ export const REPLY_TEMPLATES = [
     'fixed',
     'quote_coming',
     'not_possible',
+    /**
+     * Fin d'intervention (contrat 0.6.0), dans le fil d'une demande `intervention` seulement. **Seul
+     * message qui fait agir le hub** : il ferme la session. Exception assumée à « aucune commande vers
+     * les hubs » (décision d'Arnaud, 01/12/2026) parce qu'elle ne peut que retirer un accès.
+     */
+    'intervention_done',
 ];
 /**
  * Intervention à distance (contrat 0.6.0), ouverte par le client depuis le panneau de son hub. Le
@@ -81,7 +87,7 @@ export const REPLY_TEMPLATES = [
 export const INTERVENTION_OPEN_SCHEMA_V1 = 'velarys.intervention-open/1';
 export const INTERVENTION_CLOSE_SCHEMA_V1 = 'velarys.intervention-close/1';
 /** Durées proposées au client : une heure, une demi-journée, une journée. Jamais de renouvellement. */
-export const INTERVENTION_DURATIONS_SEC = [3600, 4 * 3600, 24 * 3600];
+export const INTERVENTION_DURATIONS_SEC = [3600, 14400, 86400];
 /**
  * Nom de connexion du compte « Velarys maintenance » que le hub active pendant une session. Pas
  * « velarys » seul : c'est souvent celui du compte propriétaire créé à l'installation.

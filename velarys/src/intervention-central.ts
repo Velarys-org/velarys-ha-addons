@@ -41,7 +41,12 @@ export function centralReporter(deps: CentralReporterDeps) {
 
   return {
     /** Lève si le central n'a pas enregistré l'accord : la session est alors annulée. */
-    async opened(info: { session: SessionRecord; password: string; cert: SessionCert }): Promise<{ tunnelToken: string | null }> {
+    async opened(info: {
+      session: SessionRecord;
+      password: string;
+      cert: SessionCert;
+      note: string;
+    }): Promise<{ tunnelToken: string | null; ticketId: string }> {
       const identity = await enrolled();
       const sealKey = await resolveSealKey(deps.centralUrl, deps.fetchImpl);
       if (!sealKey.ok) throw new Error(`clé de scellement indisponible (${sealKey.error})`);
@@ -65,12 +70,14 @@ export function centralReporter(deps: CentralReporterDeps) {
           }),
         },
         sealedPassword: await sealText(sealKey.value, info.password, identity.hubId, interventionPasswordKind(session.id)),
+        // Premier message du fil de l'intervention, scellé comme une demande de type `intervention`.
+        sealedNote: await sealText(sealKey.value, info.note, identity.hubId, 'intervention'),
       };
       const res = await post<InterventionOpenResponse>(deps.centralUrl, HUB_PATHS.interventionOpen, body, {
         privateKey,
         keyId: identity.hubId,
       });
-      if (res.kind === 'ok') return { tunnelToken: res.body.tunnel?.token ?? null };
+      if (res.kind === 'ok') return { tunnelToken: res.body.tunnel?.token ?? null, ticketId: res.body.ticketId };
       throw new Error(res.kind === 'rejected' ? `${res.error}: ${res.message}` : `central injoignable: ${res.detail}`);
     },
 

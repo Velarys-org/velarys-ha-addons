@@ -543,6 +543,8 @@ describe('disponibilité et fins à renvoyer', () => {
   });
 });
 
+const TICKET_ID = '6f1c2a40-1111-4222-8333-944455556666';
+
 describe('remise au central', () => {
   it('signe l’empreinte avec la clé du hub et scelle le mot de passe pour le central', async () => {
     const hubKeys = generateHubKeyPair();
@@ -557,7 +559,11 @@ describe('remise au central', () => {
       post: (async (_url: string, path: string, body: unknown) => {
         sent.push({ path, body });
         return path === HUB_PATHS.interventionOpen
-          ? { kind: 'ok', status: 201, body: { sessionId: (body as { sessionId: string }).sessionId, tunnel: { token: 'jeton-du-tunnel-de-test-0000' } } }
+          ? {
+              kind: 'ok',
+              status: 201,
+              body: { sessionId: (body as { sessionId: string }).sessionId, ticketId: TICKET_ID, tunnel: { token: 'jeton-du-tunnel-de-test-0000' } },
+            }
           : { kind: 'ok', status: 200, body: { closed: true } };
       }) as never,
     });
@@ -575,7 +581,10 @@ describe('remise au central', () => {
       closedAt: null,
       closeReason: null,
     };
-    expect(await reporter.opened({ session, password: 'secret-de-session-tres-long', cert })).toEqual({ tunnelToken: 'jeton-du-tunnel-de-test-0000' });
+    expect(await reporter.opened({ session, password: 'secret-de-session-tres-long', cert, note: 'Le volet du salon reste bloqué.' })).toEqual({
+      tunnelToken: 'jeton-du-tunnel-de-test-0000',
+      ticketId: TICKET_ID,
+    });
     const open = sent[0]!.body as InterventionOpenRequest;
     expect(sent[0]!.path).toBe(HUB_PATHS.interventionOpen);
     expect(JSON.stringify(open)).not.toContain('secret-de-session');
@@ -584,8 +593,75 @@ describe('remise au central', () => {
     const statement = { hubId, sessionId: session.id, certSha256: cert.sha256, expiresAt: session.expiresAt };
     expect(verifyInterventionStatement(publicKeyFromJwk(hubKeys.publicKeyJwk), statement, open.relay.signature)).toBe(true);
     expect(await openSealedText(seal.privateKey, open.sealedPassword, hubId, interventionPasswordKind(session.id))).toBe('secret-de-session-tres-long');
+    expect(await openSealedText(seal.privateKey, open.sealedNote, hubId, 'intervention')).toBe('Le volet du salon reste bloqué.');
+    expect(JSON.stringify(open)).not.toContain('volet');
 
     await reporter.closed({ ...session, closedAt: '2026-12-01T09:30:00.000Z', closeReason: 'customer', firstConnectedAt: '2026-12-01T09:05:00.000Z' });
     expect(sent[1]!.body as InterventionCloseRequest).toMatchObject({ sessionId: session.id, reason: 'customer', firstConnectedAt: '2026-12-01T09:05:00.000Z' });
+  });
+});
+
+describe('fil de l’intervention et fin par Velarys', () => {
+  function service(options: { done?: () => boolean } = {}) {
+    const ha = new FakeHa();
+    let store: InterventionStore = { accountUserId: null, active: null, history: [], available: true, unreported: [] };
+    const notes: string[] = [];
+    const sent: string[] = [];
+    const remembered: { id: string; text: string }[] = [];
+    const reasons: string[] = [];
+    const svc = new InterventionService({
+      ha: { ...createHaActions(async () => ha.ws(), { pollMs: 1 }), notify: async (_t, m) => void notes.push(m), logbook: async () => undefined },
+      startRelay: fakeRelay().start,
+      loadStore: async () => structuredClone(store),
+      saveStore: async (s) => {
+        store = structuredClone(s);
+      },
+      onOpened: async ({ note }) => {
+        sent.push(note);
+        return { tunnelToken: null, ticketId: TICKET_ID };
+      },
+      onTicket: async (id, text) => void remembered.push({ id, text }),
+      onClosed: async (s) => void reasons.push(s.closeReason ?? ''),
+      velarysDone: async () => options.done?.() ?? false,
+    });
+    return { svc, ha, notes, sent, remembered, reasons, store: () => store };
+  }
+
+  it('la note du client ouvre le fil, et le hub la garde', async () => {
+    const s = service();
+    await s.svc.open(HOUR, { id: null, name: null }, '  Le chauffage ne suit plus le planning.  ');
+    await s.svc.settled();
+    expect(s.sent).toEqual(['Le chauffage ne suit plus le planning.']);
+    expect(s.remembered).toEqual([{ id: TICKET_ID, text: 'Le chauffage ne suit plus le planning.' }]);
+    expect(s.store().active!.ticketId).toBe(TICKET_ID);
+  });
+
+  it('sans note, une phrase par défaut', async () => {
+    const s = service();
+    await s.svc.open(4 * HOUR, { id: null, name: null });
+    await s.svc.settled();
+    expect(s.sent[0]).toBe('Intervention à distance autorisée pour 4\u00a0heures, sans précision.');
+  });
+
+  it('refuse une note trop longue', async () => {
+    const s = service();
+    expect(await s.svc.open(HOUR, { id: null, name: null }, 'x'.repeat(2001))).toEqual({ ok: false, error: 'note_too_long' });
+  });
+
+  it('« intervention terminée » dans le fil : le hub ferme, raison velarys, client prévenu', async () => {
+    let done = false;
+    const s = service({ done: () => done });
+    await s.svc.open(HOUR, { id: null, name: null });
+    await s.svc.settled();
+    await s.svc.checkVelarysDone();
+    expect((await s.svc.status()).phase).toBe('active');
+    done = true;
+    await s.svc.checkVelarysDone();
+    const status = await s.svc.status();
+    expect(status.phase).toBe('idle');
+    expect(status.history[0]).toMatchObject({ closeReason: 'velarys', ticketId: TICKET_ID });
+    expect(s.ha.maintenance!.is_active).toBe(false);
+    expect(s.reasons).toEqual(['velarys']);
+    expect(s.notes.at(-1)).toMatch(/^Velarys a terminé l’intervention à \d\d:\d\d\. Son accès est coupé\./);
   });
 });

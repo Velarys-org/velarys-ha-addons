@@ -211,8 +211,14 @@ export type HealthResponse = Type.Static<typeof HealthResponse>;
  * scellé pour le central (`seal.ts`) ; rien de libre ne redescend vers le hub, qui ne reçoit que des
  * statuts choisis dans une liste fermée.
  */
-export declare const TicketKind: Type.TUnion<[Type.TLiteral<"assistance">, Type.TLiteral<"evolution">]>;
+export declare const TicketKind: Type.TUnion<[Type.TLiteral<"assistance">, Type.TLiteral<"evolution">, Type.TLiteral<"intervention">]>;
 export type TicketKind = Type.Static<typeof TicketKind>;
+/**
+ * Ce qu'un hub peut créer par la route des demandes. Une demande `intervention` (contrat 0.6.0) naît
+ * seulement de l'ouverture d'une intervention, dont elle porte le fil de messages.
+ */
+export declare const TicketCreateKind: Type.TUnion<[Type.TLiteral<"assistance">, Type.TLiteral<"evolution">]>;
+export type TicketCreateKind = Type.Static<typeof TicketCreateKind>;
 export declare const TicketStatus: Type.TUnion<[Type.TLiteral<"new">, Type.TLiteral<"in_progress">, Type.TLiteral<"closed">]>;
 export type TicketStatus = Type.Static<typeof TicketStatus>;
 /** Issue d'une demande close : réalisée ou écartée (évolution surtout, une assistance close vaut `done`). */
@@ -251,7 +257,7 @@ export declare const TicketMessage: Type.TUnion<[Type.TObject<{
     id: Type.TString;
     author: Type.TLiteral<"velarys">;
     createdAt: Type.TString;
-    template: Type.TUnsafe<"checking" | "fixed" | "need_details" | "not_possible" | "quote_coming" | "received" | "visit_needed" | "will_call">;
+    template: Type.TUnsafe<"checking" | "fixed" | "intervention_done" | "need_details" | "not_possible" | "quote_coming" | "received" | "visit_needed" | "will_call">;
 }>, Type.TObject<{
     id: Type.TString;
     author: Type.TLiteral<"velarys">;
@@ -266,7 +272,7 @@ export type TicketMessage = Type.Static<typeof TicketMessage>;
 /** Ce que le hub sait d'une demande : jamais le texte (il le garde de son côté), jamais de note. */
 export declare const TicketSummary: Type.TObject<{
     id: Type.TString;
-    kind: Type.TUnion<[Type.TLiteral<"assistance">, Type.TLiteral<"evolution">]>;
+    kind: Type.TUnion<[Type.TLiteral<"assistance">, Type.TLiteral<"evolution">, Type.TLiteral<"intervention">]>;
     status: Type.TUnion<[Type.TLiteral<"new">, Type.TLiteral<"in_progress">, Type.TLiteral<"closed">]>;
     outcome: Type.TUnion<[Type.TLiteral<"done">, Type.TLiteral<"declined">, Type.TNull]>;
     createdAt: Type.TString;
@@ -280,7 +286,7 @@ export declare const TicketSummary: Type.TObject<{
         id: Type.TString;
         author: Type.TLiteral<"velarys">;
         createdAt: Type.TString;
-        template: Type.TUnsafe<"checking" | "fixed" | "need_details" | "not_possible" | "quote_coming" | "received" | "visit_needed" | "will_call">;
+        template: Type.TUnsafe<"checking" | "fixed" | "intervention_done" | "need_details" | "not_possible" | "quote_coming" | "received" | "visit_needed" | "will_call">;
     }>, Type.TObject<{
         id: Type.TString;
         author: Type.TLiteral<"velarys">;
@@ -296,7 +302,7 @@ export type TicketSummary = Type.Static<typeof TicketSummary>;
 export declare const TicketCreateResponse: Type.TObject<{
     ticket: Type.TObject<{
         id: Type.TString;
-        kind: Type.TUnion<[Type.TLiteral<"assistance">, Type.TLiteral<"evolution">]>;
+        kind: Type.TUnion<[Type.TLiteral<"assistance">, Type.TLiteral<"evolution">, Type.TLiteral<"intervention">]>;
         status: Type.TUnion<[Type.TLiteral<"new">, Type.TLiteral<"in_progress">, Type.TLiteral<"closed">]>;
         outcome: Type.TUnion<[Type.TLiteral<"done">, Type.TLiteral<"declined">, Type.TNull]>;
         createdAt: Type.TString;
@@ -310,7 +316,7 @@ export declare const TicketCreateResponse: Type.TObject<{
             id: Type.TString;
             author: Type.TLiteral<"velarys">;
             createdAt: Type.TString;
-            template: Type.TUnsafe<"checking" | "fixed" | "need_details" | "not_possible" | "quote_coming" | "received" | "visit_needed" | "will_call">;
+            template: Type.TUnsafe<"checking" | "fixed" | "intervention_done" | "need_details" | "not_possible" | "quote_coming" | "received" | "visit_needed" | "will_call">;
         }>, Type.TObject<{
             id: Type.TString;
             author: Type.TLiteral<"velarys">;
@@ -339,7 +345,7 @@ export type TicketListRequest = Type.Static<typeof TicketListRequest>;
 export declare const TicketListResponse: Type.TObject<{
     tickets: Type.TArray<Type.TObject<{
         id: Type.TString;
-        kind: Type.TUnion<[Type.TLiteral<"assistance">, Type.TLiteral<"evolution">]>;
+        kind: Type.TUnion<[Type.TLiteral<"assistance">, Type.TLiteral<"evolution">, Type.TLiteral<"intervention">]>;
         status: Type.TUnion<[Type.TLiteral<"new">, Type.TLiteral<"in_progress">, Type.TLiteral<"closed">]>;
         outcome: Type.TUnion<[Type.TLiteral<"done">, Type.TLiteral<"declined">, Type.TNull]>;
         createdAt: Type.TString;
@@ -353,7 +359,7 @@ export declare const TicketListResponse: Type.TObject<{
             id: Type.TString;
             author: Type.TLiteral<"velarys">;
             createdAt: Type.TString;
-            template: Type.TUnsafe<"checking" | "fixed" | "need_details" | "not_possible" | "quote_coming" | "received" | "visit_needed" | "will_call">;
+            template: Type.TUnsafe<"checking" | "fixed" | "intervention_done" | "need_details" | "not_possible" | "quote_coming" | "received" | "visit_needed" | "will_call">;
         }>, Type.TObject<{
             id: Type.TString;
             author: Type.TLiteral<"velarys">;
@@ -398,7 +404,8 @@ export declare const ReplyKeysResponse: Type.TObject<{
 }>;
 export type ReplyKeysResponse = Type.Static<typeof ReplyKeysResponse>;
 export declare const InterventionLevel: Type.TLiteral<"admin">;
-export declare const InterventionCloseReason: Type.TUnion<[Type.TLiteral<"expired">, Type.TLiteral<"customer">, Type.TLiteral<"restart">]>;
+/** `velarys` : Velarys a signalé la fin dans le fil (message type `intervention_done`), le hub a fermé. */
+export declare const InterventionCloseReason: Type.TUnion<[Type.TLiteral<"expired">, Type.TLiteral<"customer">, Type.TLiteral<"restart">, Type.TLiteral<"velarys">]>;
 export type InterventionCloseReason = Type.Static<typeof InterventionCloseReason>;
 export declare const InterventionOpenRequest: Type.TObject<{
     schema: Type.TLiteral<"velarys.intervention-open/1">;
@@ -407,7 +414,7 @@ export declare const InterventionOpenRequest: Type.TObject<{
     level: Type.TLiteral<"admin">;
     openedAt: Type.TString;
     expiresAt: Type.TString;
-    durationSec: Type.TUnion<Type.TLiteral<number>[]>;
+    durationSec: Type.TUnion<[Type.TLiteral<3600>, Type.TLiteral<14400>, Type.TLiteral<86400>]>;
     /** Empreinte de l'identifiant HA de la personne qui a autorisé ; `null` = inconnue. */
     openedBy: Type.TUnion<[Type.TString, Type.TNull]>;
     relay: Type.TObject<{
@@ -422,10 +429,22 @@ export declare const InterventionOpenRequest: Type.TObject<{
         /** 2 000 caractères de 4 octets au pire, plus l'étiquette GCM, en base64url. */
         ct: Type.TString;
     }>;
+    /**
+     * Premier message du fil lié à l'intervention : ce que le client attend, ou une phrase par défaut
+     * s'il n'a rien écrit. Scellé pour le central comme une demande de type `intervention`.
+     */
+    sealedNote: Type.TObject<{
+        kid: Type.TString;
+        enc: Type.TString;
+        /** 2 000 caractères de 4 octets au pire, plus l'étiquette GCM, en base64url. */
+        ct: Type.TString;
+    }>;
 }>;
 export type InterventionOpenRequest = Type.Static<typeof InterventionOpenRequest>;
 export declare const InterventionOpenResponse: Type.TObject<{
     sessionId: Type.TString;
+    /** Demande de type `intervention` créée pour la session : son fil sert aux messages. */
+    ticketId: Type.TString;
     /** Jeton du connecteur du tunnel de ce hub ; `null` = central de développement, sans tunnel. */
     tunnel: Type.TUnion<[Type.TObject<{
         token: Type.TString;
@@ -436,7 +455,7 @@ export declare const InterventionCloseRequest: Type.TObject<{
     schema: Type.TLiteral<"velarys.intervention-close/1">;
     sessionId: Type.TString;
     closedAt: Type.TString;
-    reason: Type.TUnion<[Type.TLiteral<"expired">, Type.TLiteral<"customer">, Type.TLiteral<"restart">]>;
+    reason: Type.TUnion<[Type.TLiteral<"expired">, Type.TLiteral<"customer">, Type.TLiteral<"restart">, Type.TLiteral<"velarys">]>;
     firstConnectedAt: Type.TUnion<[Type.TString, Type.TNull]>;
 }>;
 export type InterventionCloseRequest = Type.Static<typeof InterventionCloseRequest>;

@@ -36,7 +36,10 @@
           <h2 class="session-title" id="session-title"></h2>
           <p class="session-text" id="session-text"></p>
         </div>
-        <button type="button" class="btn btn-ghost" id="session-stop" hidden data-t="endNow"></button>
+        <div class="session-actions">
+          <a class="btn btn-ghost" id="session-thread" hidden href="#"></a>
+          <button type="button" class="btn btn-ghost" id="session-stop" hidden data-t="endNow"></button>
+        </div>
       </section>
 
       <!-- Actions : trois grandes cartes, pictogrammes pleins, une phrase chacune. -->
@@ -227,6 +230,9 @@
           <li data-t="interventionFactSee"></li>
           <li data-t="interventionFactStop"></li>
         </ul>
+        <label for="intervention-note" class="field-label note-label" data-t="noteLabel"></label>
+        <textarea id="intervention-note" rows="3" maxlength="4000"></textarea>
+        <div class="field-foot"><span data-t="privacyHint"></span></div>
         <fieldset class="durations">
           <legend class="field-label" data-t="durationLabel"></legend>
           <div class="duration-options" id="duration-options"></div>

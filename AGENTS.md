@@ -84,6 +84,11 @@ ici : ce dépôt ne porte ni chemin local, ni infrastructure, ni donnée client.
   pas l'accord (heure, durée, empreinte du compte HA, empreinte du certificat signée par la clé du
   hub, mot de passe scellé), la session est annulée. La fin lui est remise, et renvoyée au battement
   suivant si elle n'est pas passée. Le jeton du tunnel reçu en réponse ne vit qu'en mémoire.
+  La note facultative du client (« Que doit faire Velarys ? ») devient le premier message d'une
+  demande de type `intervention` créée par le central : le fil de la session, dans « Vos demandes »,
+  relié depuis la carte de session. **Seule exception à « rien de libre, aucune commande »** : le
+  message type `intervention_done` de ce fil fait fermer la session par l'agent (relevé toutes les
+  30 s pendant la session, raison `velarys`) ; il ne peut que retirer un accès.
 - **`velarys/apparmor.txt` confine l'agent** (note de sécurité 8/8) : lecture de `/app`, écriture dans
   `/data` seulement, aucun programme lancé hors Node, d'où l'`ENTRYPOINT` direct du `Dockerfile` (sans
   le `docker-entrypoint.sh` de l'image, qui passe par un shell). Toute fonction qui touche un nouveau

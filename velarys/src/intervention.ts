@@ -17,14 +17,19 @@ import type { Relay } from './relay.js';
  */
 export const DURATIONS_SEC = [3600, 4 * 3600, 24 * 3600] as const;
 const HISTORY_MAX = 10;
+const DONE_POLL_MS = 30_000;
+/** Longueur maximale de la note du client, comme un message de demande. */
+export const NOTE_MAX_CHARS = 2000;
 const RETRY_DISABLE_MS = 60_000;
 
-export type CloseReason = 'expired' | 'customer' | 'restart';
+/** `velarys` : Velarys a posté « intervention terminée » dans le fil, le hub a fermé lui-même. */
+export type CloseReason = 'expired' | 'customer' | 'restart' | 'velarys';
 export type Phase = 'idle' | 'opening' | 'active' | 'closing';
 export type InterventionError =
   | 'not_available'
   | 'busy'
   | 'invalid_duration'
+  | 'note_too_long'
   | 'not_active'
   | 'backup_failed'
   | 'relay_failed'
@@ -46,6 +51,8 @@ export interface SessionRecord {
   firstConnectedAt: string | null;
   closedAt: string | null;
   closeReason: CloseReason | null;
+  /** Demande `intervention` créée par le central : son fil porte les messages des deux côtés. */
+  ticketId?: string | null;
 }
 
 export interface InterventionStore {
@@ -97,7 +104,20 @@ export interface InterventionDeps {
    * Après l'ouverture locale, avant de prévenir le client : transmettre la session à Velarys (mot
    * de passe, empreinte). Un échec annule la session : pas d'accès sans preuve de l'accord.
    */
-  onOpened?(info: { session: SessionRecord; password: string; cert: SessionCert }): Promise<{ tunnelToken: string | null } | void>;
+  onOpened?(info: {
+    session: SessionRecord;
+    password: string;
+    cert: SessionCert;
+    /** Ce que le client attend, ou une phrase par défaut : le premier message du fil. */
+    note: string;
+  }): Promise<{ tunnelToken: string | null; ticketId?: string } | void>;
+  /** Garder sur le hub le premier message du fil (le central ne renvoie jamais le texte du client). */
+  onTicket?(ticketId: string, text: string, createdAt: string): Promise<void>;
+  /**
+   * Velarys a-t-il signalé la fin dans le fil (message type `intervention_done`) ? Interrogé toutes
+   * les 30 s pendant la session ; vrai = le hub ferme lui-même.
+   */
+  velarysDone?(session: SessionRecord): Promise<boolean>;
   /** Remettre la fin au central ; une erreur la garde pour un renvoi au battement suivant. */
   onClosed?(session: SessionRecord): Promise<void>;
   now?(): Date;
@@ -131,7 +151,15 @@ const MESSAGES = {
       `Velarys est connecté depuis ${since}. L’accès se coupe tout seul à ${until}.`,
     logConnected: 'Velarys s’est connecté',
     closed: (at: string) => `Intervention terminée à ${at}. L’accès de Velarys est coupé.`,
-    logClosed: { expired: 'intervention terminée (durée écoulée)', customer: 'intervention arrêtée par le client', restart: 'intervention close au redémarrage de l’add-on' },
+    closedByVelarys: (at: string) => `Velarys a terminé l’intervention à ${at}. Son accès est coupé. Ses explications sont dans le panneau Velarys.`,
+    logClosed: {
+      expired: 'intervention terminée (durée écoulée)',
+      customer: 'intervention arrêtée par le client',
+      restart: 'intervention close au redémarrage de l’add-on',
+      velarys: 'intervention terminée par Velarys',
+    },
+    defaultNote: (duration: string) => `Intervention à distance autorisée pour ${duration}, sans précision.`,
+    duration: { 3600: '1\u00a0heure', 14400: '4\u00a0heures', 86400: '24\u00a0heures' } as Record<number, string>,
   },
   en: {
     title: 'Velarys intervention',
@@ -142,7 +170,15 @@ const MESSAGES = {
     connected: (since: string, until: string) => `Velarys has been connected since ${since}. Access ends on its own at ${until}.`,
     logConnected: 'Velarys connected',
     closed: (at: string) => `Intervention ended at ${at}. Velarys no longer has access.`,
-    logClosed: { expired: 'intervention ended (time is up)', customer: 'intervention stopped by the customer', restart: 'intervention closed when the add-on restarted' },
+    closedByVelarys: (at: string) => `Velarys finished the intervention at ${at} and no longer has access. Details are in the Velarys panel.`,
+    logClosed: {
+      expired: 'intervention ended (time is up)',
+      customer: 'intervention stopped by the customer',
+      restart: 'intervention closed when the add-on restarted',
+      velarys: 'intervention finished by Velarys',
+    },
+    defaultNote: (duration: string) => `Remote intervention allowed for ${duration}, no details given.`,
+    duration: { 3600: '1 hour', 14400: '4 hours', 86400: '24 hours' } as Record<number, string>,
   },
 };
 
@@ -150,6 +186,7 @@ export class InterventionService {
   private phase: Phase = 'idle';
   private relay: Relay | null = null;
   private timer: NodeJS.Timeout | null = null;
+  private donePoll: NodeJS.Timeout | null = null;
   private retryTimer: NodeJS.Timeout | null = null;
   private lastError: InterventionError | null = null;
   private store: InterventionStore | null = null;
@@ -265,14 +302,15 @@ export class InterventionService {
    * Ouvre une session. Rend la main tout de suite (la sauvegarde peut prendre une minute) : le
    * panneau suit la phase `opening` puis `active`, ou lit l'erreur.
    */
-  async open(durationSec: number, opener: Opener): Promise<InterventionResult> {
+  async open(durationSec: number, opener: Opener, note: string | null = null): Promise<InterventionResult> {
     await this.getStore(); // la disponibilité gardée vit dans l'état, à lire avant de décider
     if (!this.isAvailable()) return { ok: false, error: 'not_available' };
     if (!(DURATIONS_SEC as readonly number[]).includes(durationSec)) return { ok: false, error: 'invalid_duration' };
+    if (note && [...note.trim()].length > NOTE_MAX_CHARS) return { ok: false, error: 'note_too_long' };
     if (this.phase !== 'idle') return { ok: false, error: 'busy' };
     this.phase = 'opening';
     this.lastError = null;
-    this.pending = this.doOpen(durationSec, opener).catch((error: Error) => {
+    this.pending = this.doOpen(durationSec, opener, note?.trim() || null).catch((error: Error) => {
       log.error('Intervention : ouverture en erreur', { detail: error.message });
       this.lastError ??= 'account_failed';
       this.phase = 'idle';
@@ -280,7 +318,7 @@ export class InterventionService {
     return { ok: true, value: await this.status() };
   }
 
-  private async doOpen(durationSec: number, opener: Opener): Promise<void> {
+  private async doOpen(durationSec: number, opener: Opener, note: string | null): Promise<void> {
     const store = await this.getStore();
     const { m, time, dateTime } = await this.texts();
     const openedAt = this.now();
@@ -329,10 +367,17 @@ export class InterventionService {
       closeReason: null,
     };
 
+    const noteText = note ?? m.defaultNote(m.duration[durationSec] ?? `${durationSec / 60} min`);
     if (this.deps.onOpened) {
       try {
-        const answer = await this.deps.onOpened({ session, password, cert });
+        const answer = await this.deps.onOpened({ session, password, cert, note: noteText });
         this.tunnelToken = answer?.tunnelToken ?? null;
+        session.ticketId = answer?.ticketId ?? null;
+        if (session.ticketId) {
+          await this.deps.onTicket?.(session.ticketId, noteText, session.openedAt).catch((e: Error) =>
+            log.warning('Intervention : copie locale du fil impossible', { detail: e.message }),
+          );
+        }
         // Le connecteur du tunnel arrive à l'étape suivante ; d'ici là, accès en réseau local seulement.
         if (this.tunnelToken) log.info('Intervention : jeton du tunnel reçu du central');
       } catch (error) {
@@ -353,6 +398,25 @@ export class InterventionService {
     const ms = Math.max(0, expiresAt.getTime() - this.now().getTime());
     this.timer = setTimeout(() => void this.close('expired'), ms);
     this.timer.unref?.();
+    if (this.donePoll) clearInterval(this.donePoll);
+    if (this.deps.velarysDone) {
+      this.donePoll = setInterval(() => void this.checkVelarysDone(), DONE_POLL_MS);
+      this.donePoll.unref?.();
+    }
+  }
+
+  /** Velarys a-t-il signalé la fin dans le fil ? Si oui, le hub ferme. Une erreur attend le tour suivant. */
+  async checkVelarysDone(): Promise<void> {
+    const session = this.store?.active;
+    if (this.phase !== 'active' || !session?.ticketId || !this.deps.velarysDone) return;
+    try {
+      if (await this.deps.velarysDone(session)) {
+        log.info('Intervention : Velarys a signalé la fin', { session: session.id });
+        await this.close('velarys');
+      }
+    } catch (error) {
+      log.debug('Intervention : fil illisible pour l’instant', { detail: (error as Error).message });
+    }
   }
 
   private async onConnect(): Promise<void> {
@@ -379,6 +443,8 @@ export class InterventionService {
   private async doClose(reason: CloseReason): Promise<void> {
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
+    if (this.donePoll) clearInterval(this.donePoll);
+    this.donePoll = null;
     await this.relay?.stop().catch(() => undefined);
     this.relay = null;
     this.tunnelToken = null;
@@ -398,7 +464,7 @@ export class InterventionService {
     await this.save();
     log.info('Intervention close', { session: session.id, reason });
     const { m, time } = await this.texts();
-    await this.tell(m.logClosed[reason], m.closed(time(session.closedAt)));
+    await this.tell(m.logClosed[reason], reason === 'velarys' ? m.closedByVelarys(time(session.closedAt)) : m.closed(time(session.closedAt)));
     if (this.deps.onClosed) {
       try {
         await this.deps.onClosed(session);
@@ -444,6 +510,7 @@ export class InterventionService {
   /** Arrêt de l'agent (SIGTERM) : couper l'accès avant de partir. */
   async shutdown(): Promise<void> {
     if (this.timer) clearTimeout(this.timer);
+    if (this.donePoll) clearInterval(this.donePoll);
     if (this.retryTimer) clearTimeout(this.retryTimer);
     await this.relay?.stop().catch(() => undefined);
     this.relay = null;

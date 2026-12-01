@@ -172,7 +172,12 @@ export const HealthResponse = Type.Object({
  * scellé pour le central (`seal.ts`) ; rien de libre ne redescend vers le hub, qui ne reçoit que des
  * statuts choisis dans une liste fermée.
  */
-export const TicketKind = Type.Union([Type.Literal('assistance'), Type.Literal('evolution')]);
+export const TicketKind = Type.Union([Type.Literal('assistance'), Type.Literal('evolution'), Type.Literal('intervention')]);
+/**
+ * Ce qu'un hub peut créer par la route des demandes. Une demande `intervention` (contrat 0.6.0) naît
+ * seulement de l'ouverture d'une intervention, dont elle porte le fil de messages.
+ */
+export const TicketCreateKind = Type.Union([Type.Literal('assistance'), Type.Literal('evolution')]);
 export const TicketStatus = Type.Union([Type.Literal('new'), Type.Literal('in_progress'), Type.Literal('closed')]);
 /** Issue d'une demande close : réalisée ou écartée (évolution surtout, une assistance close vaut `done`). */
 export const TicketOutcome = Type.Union([Type.Literal('done'), Type.Literal('declined'), Type.Null()]);
@@ -183,7 +188,7 @@ export const SealedText = Type.Object({
     /** 2 000 caractères de 4 octets au pire, plus l'étiquette GCM, en base64url. */
     ct: B64u(22, 10_752),
 }, strict);
-export const TicketCreateRequest = Type.Object({ schema: Type.Literal(TICKET_SCHEMA_V1), kind: TicketKind, sealed: SealedText }, strict);
+export const TicketCreateRequest = Type.Object({ schema: Type.Literal(TICKET_SCHEMA_V1), kind: TicketCreateKind, sealed: SealedText }, strict);
 /**
  * Message du fil d'une demande, tel que le hub le reçoit (contrat 0.5.0) :
  * - du client : l'identifiant seul, le hub a gardé le texte ;
@@ -247,7 +252,13 @@ export const ReplyKeysResponse = Type.Object({
  */
 const Hex64 = Type.String({ minLength: 64, maxLength: 64, pattern: '^[0-9a-f]+$' });
 export const InterventionLevel = Type.Literal('admin');
-export const InterventionCloseReason = Type.Union([Type.Literal('expired'), Type.Literal('customer'), Type.Literal('restart')]);
+/** `velarys` : Velarys a signalé la fin dans le fil (message type `intervention_done`), le hub a fermé. */
+export const InterventionCloseReason = Type.Union([
+    Type.Literal('expired'),
+    Type.Literal('customer'),
+    Type.Literal('restart'),
+    Type.Literal('velarys'),
+]);
 export const InterventionOpenRequest = Type.Object({
     schema: Type.Literal(INTERVENTION_OPEN_SCHEMA_V1),
     /** Choisi par le hub ; la déclaration signée le lie à ce hub. */
@@ -255,7 +266,8 @@ export const InterventionOpenRequest = Type.Object({
     level: InterventionLevel,
     openedAt: Type.String({ format: 'date-time' }),
     expiresAt: Type.String({ format: 'date-time' }),
-    durationSec: Type.Union(INTERVENTION_DURATIONS_SEC.map((d) => Type.Literal(d))),
+    // Écrite en clair (pas par `map`) pour que le type statique reste l'union des trois durées.
+    durationSec: Type.Union([Type.Literal(INTERVENTION_DURATIONS_SEC[0]), Type.Literal(INTERVENTION_DURATIONS_SEC[1]), Type.Literal(INTERVENTION_DURATIONS_SEC[2])]),
     /** Empreinte de l'identifiant HA de la personne qui a autorisé ; `null` = inconnue. */
     openedBy: Type.Union([Hex64, Type.Null()]),
     relay: Type.Object({
@@ -265,9 +277,16 @@ export const InterventionOpenRequest = Type.Object({
     }, strict),
     /** Mot de passe du compte de maintenance, scellé pour le central. */
     sealedPassword: SealedText,
+    /**
+     * Premier message du fil lié à l'intervention : ce que le client attend, ou une phrase par défaut
+     * s'il n'a rien écrit. Scellé pour le central comme une demande de type `intervention`.
+     */
+    sealedNote: SealedText,
 }, strict);
 export const InterventionOpenResponse = Type.Object({
     sessionId: Type.String({ format: 'uuid' }),
+    /** Demande de type `intervention` créée pour la session : son fil sert aux messages. */
+    ticketId: Type.String({ format: 'uuid' }),
     /** Jeton du connecteur du tunnel de ce hub ; `null` = central de développement, sans tunnel. */
     tunnel: Type.Union([Type.Object({ token: Type.String({ minLength: 20, maxLength: 4096 }) }, strict), Type.Null()]),
 }, strict);

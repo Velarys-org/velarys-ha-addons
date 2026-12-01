@@ -40,17 +40,22 @@ const T = {
       connected: ['Velarys est connecté', (since, until) => `Depuis ${since}. L’accès se coupe tout seul à ${until}.`],
       closing: ['Fermeture de l’accès…', ''],
       ended: ['Intervention terminée', (at) => `À ${at}. L’accès de Velarys est coupé.`],
+      endedByVelarys: ['Velarys a terminé l’intervention', (at) => `À ${at}. Son accès est coupé. Ses explications sont dans les messages.`],
       failed: ['L’accès n’a pas pu s’ouvrir', ''],
     },
+    noteLabel: `Que doit faire Velarys${NB}? (facultatif)`,
+    writeToVelarys: 'Écrire à Velarys',
+    seeMessages: 'Voir les messages',
     interventionErrors: {
       not_available: 'L’intervention à distance n’est pas encore disponible pour votre installation. Contactez Velarys.',
       busy: 'Une intervention est déjà en cours.',
       backup_failed: 'La sauvegarde de sécurité a échoué, rien n’a été ouvert. Réessayez, ou appelez Velarys.',
       account_conflict: `Un compte «${NB}velarys${NB}» existe déjà sur ce Home Assistant, rien n’a été ouvert. Appelez Velarys.`,
+      note_too_long: `Le message dépasse 2${NB}000 caractères.`,
       default: 'Rien n’a été ouvert. Réessayez dans quelques minutes, ou appelez Velarys.',
     },
     interventionsTitle: 'Vos interventions',
-    closeReason: { expired: 'Durée écoulée', customer: 'Arrêtée par vous', restart: 'Close au redémarrage' },
+    closeReason: { expired: 'Durée écoulée', customer: 'Arrêtée par vous', restart: 'Close au redémarrage', velarys: 'Terminée par Velarys' },
     connectedAt: (at) => `Velarys connecté à ${at}`,
     notConnected: 'Velarys ne s’est pas connecté',
     followTitle: 'La lettre de Velarys',
@@ -86,9 +91,9 @@ const T = {
     loading: 'Chargement…',
     listError: 'Vos demandes ne peuvent pas s’afficher pour l’instant.',
     counter: (n) => `${n.toLocaleString('fr-FR')} / 2${NB}000`,
-    kind: { assistance: 'Problème signalé', evolution: 'Idée proposée' },
+    kind: { assistance: 'Problème signalé', evolution: 'Idée proposée', intervention: 'Intervention à distance' },
     status: { new: 'Reçue', in_progress: 'En cours', closed: 'Terminée' },
-    outcome: { done: { assistance: 'Réglée', evolution: 'Réalisée' }, declined: 'Non retenue' },
+    outcome: { done: { assistance: 'Réglée', evolution: 'Réalisée', intervention: 'Réglée' }, declined: 'Non retenue' },
     newReply: 'Nouvelle réponse',
     you: 'Vous',
     velarys: 'Velarys',
@@ -104,6 +109,7 @@ const T = {
       fixed: 'C’est réglé. Dites-nous si le problème revient.',
       quote_coming: 'Merci pour l’idée. Nous vous préparons une proposition.',
       not_possible: 'Ce n’est pas possible pour le moment. Nous vous expliquons pourquoi de vive voix.',
+      intervention_done: 'Intervention terminée. Nous avons coupé notre accès à votre installation.',
     },
     errors: {
       not_enrolled: 'Ce boîtier n’est pas encore relié à Velarys. Le panneau fonctionnera une fois l’installation terminée.',
@@ -151,17 +157,22 @@ const T = {
       connected: ['Velarys is connected', (since, until) => `Since ${since}. Access ends on its own at ${until}.`],
       closing: ['Closing access…', ''],
       ended: ['Intervention ended', (at) => `At ${at}. Velarys no longer has access.`],
+      endedByVelarys: ['Velarys finished the intervention', (at) => `At ${at}. Access is closed. Details are in the messages.`],
       failed: ['Access could not be opened', ''],
     },
+    noteLabel: 'What should Velarys do? (optional)',
+    writeToVelarys: 'Write to Velarys',
+    seeMessages: 'See the messages',
     interventionErrors: {
       not_available: 'Remote intervention is not available for your installation yet. Please contact Velarys.',
       busy: 'An intervention is already in progress.',
       backup_failed: 'The safety backup failed, nothing was opened. Try again, or call Velarys.',
       account_conflict: 'A “velarys” account already exists on this Home Assistant, nothing was opened. Please call Velarys.',
+      note_too_long: 'The message is longer than 2,000 characters.',
       default: 'Nothing was opened. Try again in a few minutes, or call Velarys.',
     },
     interventionsTitle: 'Your interventions',
-    closeReason: { expired: 'Time is up', customer: 'Stopped by you', restart: 'Closed on restart' },
+    closeReason: { expired: 'Time is up', customer: 'Stopped by you', restart: 'Closed on restart', velarys: 'Finished by Velarys' },
     connectedAt: (at) => `Velarys connected at ${at}`,
     notConnected: 'Velarys did not connect',
     followTitle: 'The Velarys newsletter',
@@ -197,9 +208,9 @@ const T = {
     loading: 'Loading…',
     listError: 'Your requests cannot be shown right now.',
     counter: (n) => `${n.toLocaleString('en-GB')} / 2,000`,
-    kind: { assistance: 'Problem reported', evolution: 'Idea suggested' },
+    kind: { assistance: 'Problem reported', evolution: 'Idea suggested', intervention: 'Remote intervention' },
     status: { new: 'Received', in_progress: 'In progress', closed: 'Done' },
-    outcome: { done: { assistance: 'Resolved', evolution: 'Done' }, declined: 'Not taken forward' },
+    outcome: { done: { assistance: 'Resolved', evolution: 'Done', intervention: 'Resolved' }, declined: 'Not taken forward' },
     newReply: 'New reply',
     you: 'You',
     velarys: 'Velarys',
@@ -215,6 +226,7 @@ const T = {
       fixed: 'It is fixed. Let us know if the problem comes back.',
       quote_coming: 'Thank you for the idea. We are preparing a proposal.',
       not_possible: 'This is not possible for now. We will explain why in person.',
+      intervention_done: 'Intervention finished. We have closed our access to your installation.',
     },
     errors: {
       not_enrolled: 'This device is not linked to Velarys yet. The panel will work once the installation is complete.',
@@ -657,12 +669,20 @@ function renderSession() {
     state = 'failed';
     text = t.interventionErrors[error] || t.interventionErrors.default;
   } else if (history[0] && Date.now() - new Date(history[0].closedAt).getTime() < ENDED_VISIBLE_MS) {
-    state = 'ended';
-    text = t.session.ended[1](hhmm(history[0].closedAt));
+    state = history[0].closeReason === 'velarys' ? 'endedByVelarys' : 'ended';
+    text = t.session[state][1](hhmm(history[0].closedAt));
+  }
+  // Le fil de l'intervention : pour écrire pendant la session, relire après.
+  const shown = phase === 'active' ? session : state === 'ended' || state === 'endedByVelarys' ? history[0] : null;
+  const thread = $('session-thread');
+  thread.hidden = !(shown && shown.ticketId);
+  if (shown && shown.ticketId) {
+    thread.href = `#/demande/${shown.ticketId}`;
+    thread.textContent = phase === 'active' ? t.writeToVelarys : t.seeMessages;
   }
   card.hidden = !state;
   if (!state) return;
-  card.dataset.state = state;
+  card.dataset.state = state === 'endedByVelarys' ? 'ended' : state;
   $('session-title').textContent = t.session[state][0];
   $('session-text').textContent = text || (typeof t.session[state][1] === 'string' ? t.session[state][1] : '');
   $('session-stop').hidden = phase !== 'active';
@@ -742,6 +762,7 @@ function openIntervention() {
     }),
   );
   setStatus($('intervention-status'), '');
+  $('intervention-note').value = '';
   $('intervention-dialog').showModal();
 }
 
@@ -755,10 +776,17 @@ $('intervention-form').addEventListener('submit', async (event) => {
   send.disabled = true;
   send.textContent = t.allowing;
   try {
-    intervention = await api('POST', 'api/intervention', { durationSec: Number(checked.value) });
+    const note = $('intervention-note').value.trim();
+    if (chars(note) > MAX_CHARS) {
+      setStatus($('intervention-status'), t.interventionErrors.note_too_long, 'warn');
+      return;
+    }
+    intervention = await api('POST', 'api/intervention', { durationSec: Number(checked.value), note: note || null });
     $('intervention-dialog').close();
     renderSession();
     refreshIntervention();
+    // Le fil de l'intervention apparaît dans « Vos demandes » une fois l'accès ouvert.
+    setTimeout(refresh, 8000);
   } catch (error) {
     setStatus($('intervention-status'), t.interventionErrors[error.code] || t.interventionErrors.default, 'warn');
   } finally {
