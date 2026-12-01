@@ -29,6 +29,16 @@
       <div id="view-home">
       <h1 class="title" data-t="title"></h1>
 
+      <!-- Intervention en cours ou tout juste terminée : l'état que le client doit voir d'abord. -->
+      <section class="session" id="session" hidden aria-live="polite" aria-labelledby="session-title">
+        <span class="session-mark" aria-hidden="true"></span>
+        <div class="session-main">
+          <h2 class="session-title" id="session-title"></h2>
+          <p class="session-text" id="session-text"></p>
+        </div>
+        <button type="button" class="btn btn-ghost" id="session-stop" hidden data-t="endNow"></button>
+      </section>
+
       <!-- Actions : trois grandes cartes, pictogrammes pleins, une phrase chacune. -->
       <section class="actions-grid" aria-labelledby="actions-title">
         <h2 id="actions-title" class="visually-hidden" data-t="actionsTitle"></h2>
@@ -39,12 +49,13 @@
           <span class="action-title" data-t="ctaAssistance"></span>
           <span class="action-hint" data-t="ctaAssistanceHint"></span>
         </button>
-        <button type="button" class="action" data-kind="intervention" disabled aria-describedby="soon">
+        <!-- Activée par l'état lu sur l'agent : fermée tant que le tunnel du hub n'est pas prêt. -->
+        <button type="button" class="action" data-kind="intervention" id="cta-intervention" disabled aria-describedby="soon">
           <span class="action-icon" aria-hidden="true">
             <svg viewBox="0 0 24 24"><path d="M12.65 10A5.99 5.99 0 0 0 7 6c-3.31 0-6 2.69-6 6s2.69 6 6 6a5.99 5.99 0 0 0 5.65-4H17v4h4v-4h2v-4H12.65zM7 14c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2z" /></svg>
           </span>
           <span class="action-title" data-t="ctaIntervention"></span>
-          <span class="action-hint" data-t="ctaInterventionHint"></span>
+          <span class="action-hint" id="cta-intervention-hint" data-t="ctaInterventionHint"></span>
           <span class="soon" id="soon" data-t="soon"></span>
         </button>
       </section>
@@ -76,6 +87,14 @@
         </div>
       </section>
 
+
+      <!-- Interventions passées : quand, combien de temps, comment elles se sont terminées. -->
+      <section class="requests" id="interventions" hidden aria-labelledby="interventions-title">
+        <h2 id="interventions-title" data-t="interventionsTitle"></h2>
+        <div class="log">
+          <ul class="log-list" id="interventions-list"></ul>
+        </div>
+      </section>
 
       <hr class="sep" />
 
@@ -191,6 +210,40 @@
       </form>
     </dialog>
 
+
+    <!-- Autoriser une intervention : ce que Velarys pourra faire, combien de temps, comment arrêter. -->
+    <dialog id="intervention-dialog" aria-labelledby="intervention-dialog-title">
+      <form id="intervention-form" method="dialog" novalidate>
+        <div class="dialog-head">
+          <span class="dialog-icon" id="intervention-icon" aria-hidden="true"></span>
+          <h2 id="intervention-dialog-title" data-t="interventionDialogTitle"></h2>
+          <button type="button" class="close" data-close aria-label="Fermer">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
+          </button>
+        </div>
+        <p class="dialog-text" data-t="interventionIntro"></p>
+        <ul class="facts">
+          <li data-t="interventionFactBackup"></li>
+          <li data-t="interventionFactSee"></li>
+          <li data-t="interventionFactStop"></li>
+        </ul>
+        <fieldset class="durations">
+          <legend class="field-label" data-t="durationLabel"></legend>
+          <div class="duration-options" id="duration-options"></div>
+        </fieldset>
+        <p class="status" id="intervention-status" role="status" aria-live="polite"></p>
+        <div class="dialog-foot">
+          <p class="secure">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8h-1V6A5 5 0 0 0 7 6v2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10a2 2 0 0 0-2-2zM9 6a3 3 0 0 1 6 0v2H9V6zm4 9.73V18h-2v-2.27a2 2 0 1 1 2 0z" /></svg>
+            <span data-t="interventionSecure"></span>
+          </p>
+          <div class="dialog-actions">
+            <button type="button" class="btn btn-text" data-close data-t="cancel"></button>
+            <button type="submit" class="btn" id="intervention-send" data-t="allow"></button>
+          </div>
+        </div>
+      </form>
+    </dialog>
 
     <noscript>Velarys&nbsp;: JavaScript est nécessaire pour envoyer une demande.</noscript>
     <script src="panel.js"></script>

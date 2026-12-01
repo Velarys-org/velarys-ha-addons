@@ -10,3 +10,8 @@ export const IDENTITY_FILE = join(IDENTITY_DIR, 'identity.json');
 export const TICKETS_FILE = join(DATA_DIR, 'tickets.json');
 /** Témoin : le panneau a déjà été affiché une fois ; le masquer ensuite reste le choix du client. */
 export const PANEL_SHOWN_FILE = join(DATA_DIR, 'panel-shown');
+/**
+ * Sessions d'intervention : celle en cours et les dernières closes, pour le panneau. Aucun secret :
+ * ni le mot de passe du compte de maintenance, ni la clé du certificat n'y sont écrits.
+ */
+export const INTERVENTION_FILE = join(DATA_DIR, 'intervention.json');

@@ -2,6 +2,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import type { TicketKind } from '@velarys/hub-api';
+import type { InterventionError, InterventionResult, InterventionService } from './intervention.js';
 import { log } from './log.js';
 import type { TicketError, TicketResult, TicketService } from './tickets.js';
 
@@ -48,10 +49,24 @@ const STATUS_FOR: Record<TicketError, number> = {
   rejected: 502,
 };
 
+const INTERVENTION_STATUS: Record<InterventionError, number> = {
+  not_available: 409,
+  busy: 409,
+  invalid_duration: 400,
+  not_active: 409,
+  backup_failed: 502,
+  relay_failed: 502,
+  account_failed: 502,
+  account_conflict: 409,
+  central_failed: 502,
+};
+
 const MAX_BODY = 32 * 1024;
 
 export interface PanelOptions {
   tickets: TicketService;
+  /** Intervention à distance ; absente, ses routes répondent 404. */
+  intervention?: InterventionService;
   agentVersion: string;
   port?: number;
   /** Sources acceptées ; `PANEL_ALLOWED_PEERS` les remplace pour un essai hors Home Assistant. */
@@ -81,6 +96,22 @@ async function readBody(req: IncomingMessage): Promise<unknown> {
   } catch {
     throw Object.assign(new Error('JSON invalide'), { status: 400 });
   }
+}
+
+function sendIntervention(res: ServerResponse, result: InterventionResult, okStatus = 200) {
+  if (result.ok) return send(res, okStatus, result.value);
+  return send(res, INTERVENTION_STATUS[result.error], { error: result.error });
+}
+
+/** Écriture permise : en-tête anti-CSRF et corps JSON. */
+function writable(req: IncomingMessage): boolean {
+  return req.headers[PANEL_CSRF_HEADER] === '1' && Boolean(req.headers['content-type']?.startsWith('application/json'));
+}
+
+/** En-têtes posés par le proxy d'ingress : qui, dans HA, a fait l'action. */
+function headerValue(req: IncomingMessage, name: string): string | null {
+  const value = req.headers[name];
+  return typeof value === 'string' && value ? value : null;
 }
 
 export function isTicketKind(value: unknown): value is TicketKind {
@@ -128,6 +159,22 @@ export function createPanelServer(options: PanelOptions): Server {
         const body = (await readBody(req)) as { message?: unknown } | null;
         if (!body || typeof body.message !== 'string') return send(res, 400, { error: 'invalid' });
         return sendResult(res, await options.tickets.addMessage(thread[1]!, body.message), 201);
+      }
+
+      if (path.startsWith('/api/intervention') && options.intervention) {
+        const intervention = options.intervention;
+        if (path === '/api/intervention' && req.method === 'GET') return send(res, 200, await intervention.status());
+        if (path === '/api/intervention' && req.method === 'POST') {
+          if (!writable(req)) return send(res, 403, { error: 'forbidden' });
+          const body = (await readBody(req)) as { durationSec?: unknown } | null;
+          if (!body || typeof body.durationSec !== 'number') return send(res, 400, { error: 'invalid' });
+          const opener = { id: headerValue(req, 'x-remote-user-id'), name: headerValue(req, 'x-remote-user-display-name') };
+          return sendIntervention(res, await intervention.open(body.durationSec, opener), 202);
+        }
+        if (path === '/api/intervention/close' && req.method === 'POST') {
+          if (!writable(req)) return send(res, 403, { error: 'forbidden' });
+          return sendIntervention(res, await intervention.close('customer'));
+        }
       }
 
       if (path === '/api/version' && req.method === 'GET') return send(res, 200, { version: options.agentVersion });

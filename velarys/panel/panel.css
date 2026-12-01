@@ -203,6 +203,82 @@ h2 {
   font-weight: 600;
 }
 
+/* --- Intervention en cours : en tête, avant les actions --- */
+.session {
+  display: grid;
+  grid-template-columns: 12px 1fr auto;
+  gap: 14px;
+  align-items: center;
+  margin: 0 0 16px;
+  padding: 16px 18px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+.session-mark {
+  width: 12px;
+  height: 12px;
+  align-self: start;
+  margin-top: 6px;
+  border-radius: 1px 4px 6px 4px;
+  background: var(--ink-3);
+}
+
+/* Préparation et attente en bleu ; Velarys connecté en menthe, l'état à remarquer ; échec en ambre. */
+.session[data-state='opening'] .session-mark,
+.session[data-state='closing'] .session-mark,
+.session[data-state='waiting'] .session-mark {
+  background: var(--blue);
+}
+
+.session[data-state='connected'] {
+  border-color: color-mix(in srgb, var(--mint) 55%, var(--line));
+}
+
+.session[data-state='connected'] .session-mark {
+  background: var(--mint);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--mint) 25%, transparent);
+}
+
+.session[data-state='failed'] {
+  border-color: var(--amber-line);
+  background: var(--amber-soft);
+}
+
+.session[data-state='failed'] .session-mark {
+  background: var(--amber-mark);
+}
+
+.session-main {
+  min-width: 0;
+}
+
+.session-title {
+  font-size: 1.05rem;
+}
+
+.session-text {
+  margin: 2px 0 0;
+  color: var(--ink-2);
+  font-size: 0.93rem;
+}
+
+.session-text:empty {
+  display: none;
+}
+
+@media (max-width: 560px) {
+  .session {
+    grid-template-columns: 12px 1fr;
+  }
+
+  .session .btn {
+    grid-column: 1 / -1;
+  }
+}
+
 /* --- Liste des demandes --- */
 .requests {
   margin-top: 32px;
@@ -1042,3 +1118,80 @@ textarea:focus {
   white-space: nowrap;
 }
 
+/* Ligne d'historique d'intervention : lue, pas ouverte. */
+.row.row-static {
+  grid-template-columns: 12px 1fr;
+  cursor: default;
+}
+
+.row.row-static:hover {
+  background: transparent;
+}
+
+/* --- Fenêtre « Autoriser une intervention » --- */
+#intervention-form {
+  display: flex;
+  flex-direction: column;
+}
+
+.dialog-text {
+  margin: 0;
+  color: var(--ink-2);
+}
+
+.facts {
+  margin: 12px 0 0;
+  padding-left: 1.2em;
+  color: var(--ink-2);
+  font-size: 0.93rem;
+}
+
+.facts li + li {
+  margin-top: 4px;
+}
+
+.durations {
+  margin: 18px 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.durations legend {
+  padding: 0;
+}
+
+.duration-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.duration {
+  position: relative;
+}
+
+.duration input {
+  position: absolute;
+  opacity: 0;
+}
+
+.duration span {
+  display: inline-block;
+  padding: 9px 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--ink-2);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.duration input:checked + span {
+  border-color: var(--ink);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+
+.duration input:focus-visible + span {
+  box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--mint);
+}

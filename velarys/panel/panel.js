@@ -21,6 +21,38 @@ const T = {
     ctaIntervention: 'Demander une intervention',
     ctaInterventionHint: 'Autoriser Velarys à intervenir sur votre installation.',
     soon: 'Bientôt',
+    interventionUnavailable: 'Pas encore disponible pour votre installation. Contactez Velarys.',
+    interventionActiveHint: 'Une intervention est en cours.',
+    interventionDialogTitle: 'Autoriser une intervention',
+    interventionIntro: 'Velarys pourra ouvrir votre Home Assistant et en modifier les réglages, pendant la durée que vous choisissez.',
+    interventionFactBackup: 'Une sauvegarde est faite juste avant.',
+    interventionFactSee: 'Vous voyez ici quand Velarys est connecté.',
+    interventionFactStop: 'Vous pouvez arrêter à tout moment, et l’accès se coupe tout seul à la fin.',
+    durationLabel: `Pendant combien de temps${NB}?`,
+    durations: { 3600: '1 heure', 14400: '4 heures', 86400: '24 heures' },
+    interventionSecure: 'La connexion est chiffrée jusqu’à ce boîtier.',
+    allow: 'Autoriser',
+    allowing: 'Préparation…',
+    endNow: 'Terminer maintenant',
+    session: {
+      opening: ['Préparation de l’accès…', 'Sauvegarde de sécurité en cours. Cela peut prendre une minute.'],
+      waiting: ['En attente de Velarys', (until) => `Accès ouvert jusqu’à ${until}.`],
+      connected: ['Velarys est connecté', (since, until) => `Depuis ${since}. L’accès se coupe tout seul à ${until}.`],
+      closing: ['Fermeture de l’accès…', ''],
+      ended: ['Intervention terminée', (at) => `À ${at}. L’accès de Velarys est coupé.`],
+      failed: ['L’accès n’a pas pu s’ouvrir', ''],
+    },
+    interventionErrors: {
+      not_available: 'L’intervention à distance n’est pas encore disponible pour votre installation. Contactez Velarys.',
+      busy: 'Une intervention est déjà en cours.',
+      backup_failed: 'La sauvegarde de sécurité a échoué, rien n’a été ouvert. Réessayez, ou appelez Velarys.',
+      account_conflict: `Un compte «${NB}velarys${NB}» existe déjà sur ce Home Assistant, rien n’a été ouvert. Appelez Velarys.`,
+      default: 'Rien n’a été ouvert. Réessayez dans quelques minutes, ou appelez Velarys.',
+    },
+    interventionsTitle: 'Vos interventions',
+    closeReason: { expired: 'Durée écoulée', customer: 'Arrêtée par vous', restart: 'Close au redémarrage' },
+    connectedAt: (at) => `Velarys connecté à ${at}`,
+    notConnected: 'Velarys ne s’est pas connecté',
     followTitle: 'La lettre de Velarys',
     letterText: 'Nos chantiers et nos conseils, un e-mail par mois au plus.',
     socialsTitle: 'Nous suivre',
@@ -100,6 +132,38 @@ const T = {
     ctaIntervention: 'Request an intervention',
     ctaInterventionHint: 'Allow Velarys to work on your installation.',
     soon: 'Coming soon',
+    interventionUnavailable: 'Not available for your installation yet. Please contact Velarys.',
+    interventionActiveHint: 'An intervention is in progress.',
+    interventionDialogTitle: 'Allow an intervention',
+    interventionIntro: 'Velarys will be able to open your Home Assistant and change its settings, for the time you choose.',
+    interventionFactBackup: 'A backup is made just before.',
+    interventionFactSee: 'You can see here when Velarys is connected.',
+    interventionFactStop: 'You can stop at any time, and access ends on its own at the end.',
+    durationLabel: 'For how long?',
+    durations: { 3600: '1 hour', 14400: '4 hours', 86400: '24 hours' },
+    interventionSecure: 'The connection is encrypted all the way to this device.',
+    allow: 'Allow',
+    allowing: 'Preparing…',
+    endNow: 'End now',
+    session: {
+      opening: ['Preparing access…', 'Safety backup in progress. This can take a minute.'],
+      waiting: ['Waiting for Velarys', (until) => `Access open until ${until}.`],
+      connected: ['Velarys is connected', (since, until) => `Since ${since}. Access ends on its own at ${until}.`],
+      closing: ['Closing access…', ''],
+      ended: ['Intervention ended', (at) => `At ${at}. Velarys no longer has access.`],
+      failed: ['Access could not be opened', ''],
+    },
+    interventionErrors: {
+      not_available: 'Remote intervention is not available for your installation yet. Please contact Velarys.',
+      busy: 'An intervention is already in progress.',
+      backup_failed: 'The safety backup failed, nothing was opened. Try again, or call Velarys.',
+      account_conflict: 'A “velarys” account already exists on this Home Assistant, nothing was opened. Please call Velarys.',
+      default: 'Nothing was opened. Try again in a few minutes, or call Velarys.',
+    },
+    interventionsTitle: 'Your interventions',
+    closeReason: { expired: 'Time is up', customer: 'Stopped by you', restart: 'Closed on restart' },
+    connectedAt: (at) => `Velarys connected at ${at}`,
+    notConnected: 'Velarys did not connect',
     followTitle: 'The Velarys newsletter',
     letterText: 'Our projects and tips, one email a month at most.',
     socialsTitle: 'Follow us',
@@ -424,7 +488,7 @@ function openNew(kind) {
   $('new-message').focus();
 }
 
-for (const btn of document.querySelectorAll('.action[data-kind]')) {
+for (const btn of document.querySelectorAll('.action[data-kind]:not([data-kind="intervention"])')) {
   if (!btn.disabled) btn.addEventListener('click', () => openNew(btn.dataset.kind));
 }
 $('new-message').addEventListener('input', updateCounter);
@@ -545,6 +609,177 @@ $('reply-form').addEventListener('submit', async (event) => {
   }
 });
 
+// --- Intervention à distance ---------------------------------------------------------------------
+// L'état vit sur l'agent : le panneau le relit souvent pendant une session (Velarys connecté ou non),
+// rarement le reste du temps.
+
+let intervention = null;
+let interventionTimer = null;
+const fmtTime = new Intl.DateTimeFormat(t.date, { timeStyle: 'short' });
+const hhmm = (iso) => fmtTime.format(new Date(iso));
+/** Une intervention terminée reste affichée en tête une journée. */
+const ENDED_VISIBLE_MS = 24 * 3600_000;
+
+function minutesText(ms) {
+  const min = Math.max(1, Math.round(ms / 60_000));
+  const h = Math.floor(min / 60);
+  const m = min % 60;
+  return h ? `${h}${NB}h${m ? ` ${m}${NB}min` : ''}` : `${m}${NB}min`;
+}
+
+function renderSession() {
+  const card = $('session');
+  const cta = $('cta-intervention');
+  const hint = $('cta-intervention-hint');
+  const badge = $('soon');
+  if (!intervention) {
+    card.hidden = true;
+    return;
+  }
+  const { phase, session, history, error, available } = intervention;
+
+  // La carte d'action : ouverte seulement si le tunnel est prêt et qu'aucune session ne tourne.
+  cta.disabled = !available || phase !== 'idle';
+  // « Bientôt » ne vaut que pour un agent qui ne connaît pas l'intervention ; ici le texte de la carte dit tout.
+  badge.hidden = true;
+  hint.textContent = !available ? t.interventionUnavailable : phase !== 'idle' ? t.interventionActiveHint : t.ctaInterventionHint;
+
+  let state = null;
+  let text = '';
+  if (phase === 'opening') state = 'opening';
+  else if (phase === 'closing') state = 'closing';
+  else if (phase === 'active' && session) {
+    state = session.connected ? 'connected' : 'waiting';
+    text = session.connected
+      ? t.session.connected[1](hhmm(session.firstConnectedAt || session.openedAt), hhmm(session.expiresAt))
+      : t.session.waiting[1](hhmm(session.expiresAt));
+  } else if (error) {
+    state = 'failed';
+    text = t.interventionErrors[error] || t.interventionErrors.default;
+  } else if (history[0] && Date.now() - new Date(history[0].closedAt).getTime() < ENDED_VISIBLE_MS) {
+    state = 'ended';
+    text = t.session.ended[1](hhmm(history[0].closedAt));
+  }
+  card.hidden = !state;
+  if (!state) return;
+  card.dataset.state = state;
+  $('session-title').textContent = t.session[state][0];
+  $('session-text').textContent = text || (typeof t.session[state][1] === 'string' ? t.session[state][1] : '');
+  $('session-stop').hidden = phase !== 'active';
+}
+
+function historyItem(s) {
+  const li = document.createElement('li');
+  const row = document.createElement('div');
+  row.className = 'row row-closed row-static';
+  const mark = document.createElement('span');
+  mark.className = 'row-mark';
+  mark.setAttribute('aria-hidden', 'true');
+  const main = document.createElement('span');
+  main.className = 'row-main';
+  const head = document.createElement('span');
+  head.className = 'row-head';
+  const when = document.createElement('span');
+  when.className = 'row-kind';
+  when.textContent = fmtDate.format(new Date(s.openedAt));
+  const length = document.createElement('span');
+  length.className = 'row-date';
+  length.textContent = minutesText(new Date(s.closedAt).getTime() - new Date(s.openedAt).getTime());
+  head.append(when, length);
+  const text = document.createElement('span');
+  text.className = 'row-text';
+  text.textContent = s.firstConnectedAt ? t.connectedAt(hhmm(s.firstConnectedAt)) : t.notConnected;
+  const foot = document.createElement('span');
+  foot.className = 'row-foot';
+  const reason = document.createElement('span');
+  reason.className = 'row-state';
+  reason.textContent = t.closeReason[s.closeReason] || '';
+  foot.append(reason);
+  main.append(head, text, foot);
+  row.append(mark, main);
+  li.append(row);
+  return li;
+}
+
+function renderInterventionHistory() {
+  const history = intervention ? intervention.history.slice(0, 5) : [];
+  $('interventions').hidden = history.length === 0;
+  $('interventions-list').replaceChildren(...history.map(historyItem));
+}
+
+async function refreshIntervention() {
+  clearTimeout(interventionTimer);
+  try {
+    intervention = await api('GET', 'api/intervention');
+  } catch {
+    intervention = null; // agent plus ancien ou indisponible : la carte reste fermée
+  }
+  renderSession();
+  renderInterventionHistory();
+  const phase = intervention && intervention.phase;
+  const delay = phase === 'opening' || phase === 'closing' ? 2000 : phase === 'active' ? 5000 : 60_000;
+  interventionTimer = setTimeout(refreshIntervention, delay);
+}
+
+function openIntervention() {
+  if (!intervention || !intervention.available) return;
+  const icon = document.querySelector('#cta-intervention .action-icon svg');
+  $('intervention-icon').replaceChildren(...(icon ? [icon.cloneNode(true)] : []));
+  const options = $('duration-options');
+  options.replaceChildren(
+    ...intervention.durations.map((sec, i) => {
+      const label = document.createElement('label');
+      label.className = 'duration';
+      const input = document.createElement('input');
+      input.type = 'radio';
+      input.name = 'duration';
+      input.value = String(sec);
+      input.checked = i === 0; // la plus courte par défaut
+      const span = document.createElement('span');
+      span.textContent = t.durations[sec] || minutesText(sec * 1000);
+      label.append(input, span);
+      return label;
+    }),
+  );
+  setStatus($('intervention-status'), '');
+  $('intervention-dialog').showModal();
+}
+
+$('cta-intervention').addEventListener('click', openIntervention);
+
+$('intervention-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const checked = document.querySelector('input[name="duration"]:checked');
+  if (!checked) return;
+  const send = $('intervention-send');
+  send.disabled = true;
+  send.textContent = t.allowing;
+  try {
+    intervention = await api('POST', 'api/intervention', { durationSec: Number(checked.value) });
+    $('intervention-dialog').close();
+    renderSession();
+    refreshIntervention();
+  } catch (error) {
+    setStatus($('intervention-status'), t.interventionErrors[error.code] || t.interventionErrors.default, 'warn');
+  } finally {
+    send.disabled = false;
+    send.textContent = t.allow;
+  }
+});
+
+$('session-stop').addEventListener('click', async () => {
+  const btn = $('session-stop');
+  btn.disabled = true;
+  try {
+    intervention = await api('POST', 'api/intervention/close', {});
+  } catch {
+    /* l'état relu ci-dessous dit ce qu'il en est */
+  } finally {
+    btn.disabled = false;
+    refreshIntervention();
+  }
+});
+
 // --- Fenêtres ----------------------------------------------------------------------------------
 
 for (const dialog of document.querySelectorAll('dialog')) {
@@ -563,5 +798,6 @@ for (const btn of document.querySelectorAll('[data-close]')) {
 
 route();
 refresh();
+refreshIntervention();
 // Toutes les minutes : nouvelles réponses, et les « il y a 5 min » qui vieillissent.
 setInterval(refresh, 60_000);

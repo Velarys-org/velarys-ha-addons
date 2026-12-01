@@ -53,7 +53,7 @@ ici : ce dépôt ne porte ni chemin local, ni infrastructure, ni donnée client.
 - **Avertissement « urgence »** : dans la fenêtre de création (là où le client décide d'écrire) et
   au bas de la vue d'une demande ; pas sur l'accueil, où il doublonnait (choix d'Arnaud).
 - **Panneau pour des personnes peu techniques** : deux grandes actions en haut (problème, et
-  intervention désactivée « Bientôt » en attendant l'usecase d'accès distant), la liste des
+  intervention, fermée tant que le tunnel du hub n'est pas prêt), la liste des
   demandes en **carnet** (un seul objet à lignes séparées par un filet, pas de cartes : un carré
   d'état à la signature de la marque, l'état en mot coloré, la menthe réservée au point « Nouvelle
   réponse » ; ouvertes en haut, terminées repliées dans le pied du carnet ; pas de pagination, les
@@ -66,6 +66,19 @@ ici : ce dépôt ne porte ni chemin local, ni infrastructure, ni donnée client.
   le type `evolution` reste au contrat et au central, les idées déjà envoyées restent lisibles. Création en fenêtre ; une demande s'ouvre en **vue** du panneau
   (`#/demande/<id>`, retour du navigateur compris), jamais en fenêtre (demande d'Arnaud). Dates
   relatives (« il y a 5 min »), date exacte au survol. Textes courts, aucun jargon.
+- **Intervention à distance** (`src/intervention.ts`, ouverte par le client depuis le panneau, niveau
+  administrateur) : sauvegarde de HA par l'intégration backup de Core, certificat TLS jetable
+  (`src/cert.ts`, ECDSA P-256 auto-signé, encodé à la main pour rester sans dépendance), relais
+  (`src/relay.ts`, TLS terminé sur le hub puis flux TCP brut vers HA, sans en-tête de proxy,
+  `127.0.0.1:8443`), compte « Velarys maintenance » (`velarys-maintenance`, administrateur,
+  `local_only`) activé avec un mot de passe neuf. Fermeture à l'échéance ou par le client ; au
+  démarrage de l'agent, le compte est **toujours** désactivé et une session orpheline close.
+  Contraintes vérifiées sur HA 2026.11 (`src/ha-actions.ts`) : le jeton du Supervisor est
+  administrateur mais **pas propriétaire**, donc `admin_change_password` est refusé et le mot de
+  passe change en supprimant puis recréant l'identifiant ; cette suppression vise un nom
+  d'utilisateur, d'où la règle de ne l'appeler que si **notre** compte a un identifiant (jamais
+  toucher un compte du client). Ni le mot de passe ni la clé du certificat ne sont écrits sur
+  disque. L'intervention reste fermée tant que l'agent ne sait pas le tunnel prêt.
 - **`velarys/apparmor.txt` confine l'agent** (note de sécurité 8/8) : lecture de `/app`, écriture dans
   `/data` seulement, aucun programme lancé hors Node, d'où l'`ENTRYPOINT` direct du `Dockerfile` (sans
   le `docker-entrypoint.sh` de l'image, qui passe par un shell). Toute fonction qui touche un nouveau
