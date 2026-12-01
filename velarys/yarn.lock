@@ -407,13 +407,13 @@ __metadata:
   linkType: hard
 
 "@velarys/hub-api@file:./vendor/hub-api::locator=velarys-ha-addon%40workspace%3A.":
-  version: 0.5.2
-  resolution: "@velarys/hub-api@file:./vendor/hub-api#./vendor/hub-api::hash=88c4ed&locator=velarys-ha-addon%40workspace%3A."
+  version: 0.6.0
+  resolution: "@velarys/hub-api@file:./vendor/hub-api#./vendor/hub-api::hash=0341f4&locator=velarys-ha-addon%40workspace%3A."
   dependencies:
     "@hpke/core": "npm:1.10.1"
     http-message-signatures: "npm:1.0.6"
     typebox: "npm:^1.4.7"
-  checksum: 10c0/b81bf1dbc986d136faf19e22705d5e3fc890b1faf904816293732d591649bbfc321aab63056ee9a2d749b44888f69cd12b214e1a32027afbb390c4d2b5978ec7
+  checksum: 10c0/0773c4e36a6f525ac506afe31ed1f5d9b928156ff6402f56d57d46e04e5cf20789093661a16ebaf9ebae9e841a89a2b7d90fca63437b01d56b982823cadb5a0a
   languageName: node
   linkType: hard
 

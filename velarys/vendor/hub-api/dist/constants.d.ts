@@ -1,5 +1,5 @@
 /** Version du contrat, recopiée dans l'add-on avec le package vendorisé. */
-export declare const HUB_API_VERSION = "0.5.2";
+export declare const HUB_API_VERSION = "0.6.0";
 /** Routes publiques, les seules que le tunnel Cloudflare publie (préfixe `/v1/hub/`). */
 export declare const HUB_PATHS: {
     readonly enroll: '/v1/hub/enroll';
@@ -12,6 +12,9 @@ export declare const HUB_PATHS: {
     /** Fil d'une demande (contrat 0.5.0) : message du client, passkeys de signature des réponses. */
     readonly ticketMessages: '/v1/hub/tickets/messages';
     readonly replyKeys: '/v1/hub/reply-keys';
+    /** Intervention à distance (contrat 0.6.0) : preuve de l'accord du client, puis sa clôture. */
+    readonly interventionOpen: '/v1/hub/interventions/open';
+    readonly interventionClose: '/v1/hub/interventions/close';
 };
 /** Schémas de battement que le central accepte. Le central fait autorité : il en ajoute, il en retire. */
 export declare const HEARTBEAT_SCHEMA_V1 = "velarys.heartbeat/1";
@@ -59,3 +62,19 @@ export declare function isTicketArchived(ticket: {
  */
 export declare const REPLY_TEMPLATES: readonly ['received', 'need_details', 'checking', 'will_call', 'visit_needed', 'fixed', 'quote_coming', 'not_possible'];
 export type ReplyTemplate = (typeof REPLY_TEMPLATES)[number];
+/**
+ * Intervention à distance (contrat 0.6.0), ouverte par le client depuis le panneau de son hub. Le
+ * hub envoie la preuve de son accord (quand, combien de temps, à quel niveau, par quel compte HA,
+ * sous forme d'empreinte) et reçoit le jeton du tunnel de maintenance de ce hub. Rien n'est envoyé
+ * au hub sans qu'il l'ait demandé : c'est la réponse à sa requête signée.
+ */
+export declare const INTERVENTION_OPEN_SCHEMA_V1 = "velarys.intervention-open/1";
+export declare const INTERVENTION_CLOSE_SCHEMA_V1 = "velarys.intervention-close/1";
+/** Durées proposées au client : une heure, une demi-journée, une journée. Jamais de renouvellement. */
+export declare const INTERVENTION_DURATIONS_SEC: readonly [3600, number, number];
+export type InterventionDurationSec = (typeof INTERVENTION_DURATIONS_SEC)[number];
+/**
+ * Nom de connexion du compte « Velarys maintenance » que le hub active pendant une session. Pas
+ * « velarys » seul : c'est souvent celui du compte propriétaire créé à l'installation.
+ */
+export declare const INTERVENTION_USERNAME = "velarys-maintenance";

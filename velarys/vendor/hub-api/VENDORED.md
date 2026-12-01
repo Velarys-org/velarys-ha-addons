@@ -1,4 +1,4 @@
-# @velarys/hub-api 0.5.2 (vendorisé)
+# @velarys/hub-api 0.6.0 (vendorisé)
 
-Contrat de l'API hub ↔ central, **généré par le dépôt privé du central** (révision e821ce5).
+Contrat de l'API hub ↔ central, **généré par le dépôt privé du central** (révision eb73088).
 Ne pas modifier à la main : le central fait autorité, relancer `yarn vendor:hub-api` de son côté.

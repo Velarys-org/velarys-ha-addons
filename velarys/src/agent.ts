@@ -31,6 +31,10 @@ export interface AgentDeps {
   saveIdentity(identity: HubIdentity): Promise<void>;
   sleep(ms: number): Promise<void>;
   post?: typeof signedPost;
+  /** État de l'intervention à distance pour le battement (contrat 0.6.0) ; absent = pas de bloc. */
+  interventionState?(): HeartbeatV1['intervention'];
+  /** Après un battement accepté : la réponse du central (disponibilité de l'intervention). */
+  onBeat?(response: HeartbeatResponse): Promise<void>;
 }
 
 /** Erreurs d'enrôlement définitives : réessayer avec le même code n'y changera rien. */
@@ -47,6 +51,7 @@ export function buildHeartbeat(
   agentVersion: string,
   now = new Date(),
   health: HealthV1 | null = null,
+  intervention: HeartbeatV1['intervention'] = undefined,
 ): HeartbeatV1 {
   return {
     schema: HEARTBEAT_SCHEMA_V1,
@@ -58,6 +63,7 @@ export function buildHeartbeat(
     host: { uptimeSec: facts.uptimeSec },
     addon: { watchdog: facts.addonWatchdog, autoUpdate: facts.addonAutoUpdate, boot: facts.addonBoot },
     ...(health ? { health } : {}),
+    ...(intervention ? { intervention } : {}),
   };
 }
 
@@ -132,7 +138,7 @@ export type BeatOutcome =
 export async function beat(deps: AgentDeps, identity: HubIdentity): Promise<BeatOutcome> {
   const post = deps.post ?? signedPost;
   const [facts, health] = await Promise.all([deps.facts(), deps.health ? deps.health() : Promise.resolve(null)]);
-  const payload = buildHeartbeat(facts, deps.agentVersion, new Date(), health);
+  const payload = buildHeartbeat(facts, deps.agentVersion, new Date(), health, deps.interventionState?.());
   const result: CentralResult<HeartbeatResponse> = await post<HeartbeatResponse>(
     deps.options.central_url,
     HUB_PATHS.heartbeat,
@@ -141,6 +147,7 @@ export async function beat(deps: AgentDeps, identity: HubIdentity): Promise<Beat
   );
   if (result.kind === 'ok') {
     log.debug('Battement accepté', { ha: payload.ha.reachable, next: result.body.nextIntervalSec });
+    await deps.onBeat?.(result.body).catch((error: Error) => log.warning('Suite du battement en erreur', { detail: error.message }));
     return { kind: 'ok', nextIntervalSec: clampInterval(result.body.nextIntervalSec) };
   }
   if (result.kind === 'unreachable') return { kind: 'retry', reason: result.detail };

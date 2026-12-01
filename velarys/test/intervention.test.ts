@@ -1,4 +1,16 @@
-import { createHash, X509Certificate } from 'node:crypto';
+import { createHash, randomUUID, X509Certificate } from 'node:crypto';
+import {
+  generateHubKeyPair,
+  generateSealKeyPair,
+  HUB_PATHS,
+  interventionPasswordKind,
+  openSealedText,
+  publicKeyFromJwk,
+  verifyInterventionStatement,
+  type InterventionCloseRequest,
+  type InterventionOpenRequest,
+} from '@velarys/hub-api';
+import { centralReporter } from '../src/intervention-central.js';
 import { createServer as createHttpServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { connect as tlsConnect } from 'node:tls';
@@ -269,7 +281,7 @@ function fakeRelay() {
 function setupService(options: { available?: boolean; store?: InterventionStore; ha?: FakeHa } = {}) {
   const ha = options.ha ?? new FakeHa();
   const relay = fakeRelay();
-  let store: InterventionStore = options.store ?? { accountUserId: null, active: null, history: [] };
+  let store: InterventionStore = options.store ?? { accountUserId: null, active: null, history: [], available: false, unreported: [] };
   let clock = new Date('2026-12-01T09:00:00Z');
   const logbook: string[] = [];
   const notes: string[] = [];
@@ -407,7 +419,7 @@ describe('session d’intervention', () => {
       ha: createHaActions(async () => ha.ws(), { pollMs: 1, idleGraceMs: 5 }),
       startRelay: relay.start,
       available: () => true,
-      loadStore: async () => ({ accountUserId: null, active: null, history: [] }),
+      loadStore: async () => ({ accountUserId: null, active: null, history: [], available: false, unreported: [] }),
       saveStore: async () => undefined,
       onOpened: async () => {
         throw new Error('central injoignable');
@@ -473,5 +485,107 @@ describe('panneau : intervention', () => {
     const res = await post('/api/intervention', { durationSec: HOUR });
     expect(res.status).toBe(409);
     expect(await res.json()).toEqual({ error: 'not_available' });
+  });
+});
+
+describe('disponibilité et fins à renvoyer', () => {
+  it('suit la réponse du central au battement, et la garde', async () => {
+    let saved: InterventionStore | null = null;
+    const service = new InterventionService({
+      ha: createHaActions(async () => new FakeHa().ws()),
+      startRelay: fakeRelay().start,
+      loadStore: async () => ({ accountUserId: null, active: null, history: [], available: false, unreported: [] }),
+      saveStore: async (s) => {
+        saved = structuredClone(s);
+      },
+    });
+    expect((await service.status()).available).toBe(false);
+    expect(await service.open(HOUR, { id: null, name: null })).toEqual({ ok: false, error: 'not_available' });
+    await service.setAvailability(true);
+    expect((await service.status()).available).toBe(true);
+    expect(saved!.available).toBe(true);
+  });
+
+  it('dit au battement si une session est ouverte, jusqu’à quand, et si Velarys est là', async () => {
+    const s = setupService();
+    expect(s.service.heartbeatState()).toEqual({ active: false, until: null, connected: false });
+    await s.service.open(HOUR, { id: null, name: null });
+    await s.service.settled();
+    s.relay.state.open = 1;
+    expect(s.service.heartbeatState()).toEqual({ active: true, until: '2026-12-01T10:00:00.000Z', connected: true });
+  });
+
+  it('une fin non remise est gardée puis renvoyée', async () => {
+    const ha = new FakeHa();
+    let store: InterventionStore = { accountUserId: null, active: null, history: [], available: true, unreported: [] };
+    let centralUp = false;
+    const reported: string[] = [];
+    const service = new InterventionService({
+      ha: createHaActions(async () => ha.ws(), { pollMs: 1 }),
+      startRelay: fakeRelay().start,
+      loadStore: async () => structuredClone(store),
+      saveStore: async (s) => {
+        store = structuredClone(s);
+      },
+      onClosed: async (session) => {
+        if (!centralUp) throw new Error('central injoignable');
+        reported.push(session.id);
+      },
+    });
+    await service.open(HOUR, { id: null, name: null });
+    await service.settled();
+    await service.close('customer');
+    expect(store.unreported).toHaveLength(1);
+    centralUp = true;
+    await service.retryReports();
+    expect(store.unreported).toHaveLength(0);
+    expect(reported).toEqual([store.history[0]!.id]);
+  });
+});
+
+describe('remise au central', () => {
+  it('signe l’empreinte avec la clé du hub et scelle le mot de passe pour le central', async () => {
+    const hubKeys = generateHubKeyPair();
+    const seal = await generateSealKeyPair();
+    const hubId = randomUUID();
+    const sent: { path: string; body: unknown }[] = [];
+    const reporter = centralReporter({
+      centralUrl: 'http://central.test',
+      loadIdentity: async () => ({ hubId, privateKeyPem: hubKeys.privateKeyPem, centralUrl: 'http://central.test', enrolledAt: '' }),
+      // Central de test, non épinglé : la clé de scellement se lit sur lui.
+      fetchImpl: (async () => new Response(JSON.stringify({ alg: 'hpke-x25519-hkdfsha256-aes128gcm', ...seal.publicKey }))) as typeof fetch,
+      post: (async (_url: string, path: string, body: unknown) => {
+        sent.push({ path, body });
+        return path === HUB_PATHS.interventionOpen
+          ? { kind: 'ok', status: 201, body: { sessionId: (body as { sessionId: string }).sessionId, tunnel: { token: 'jeton-du-tunnel-de-test-0000' } } }
+          : { kind: 'ok', status: 200, body: { closed: true } };
+      }) as never,
+    });
+    const cert = createSessionCert({ notBefore: new Date(), notAfter: new Date(Date.now() + 7200_000) });
+    const session = {
+      id: randomUUID(),
+      openedAt: '2026-12-01T09:00:00.000Z',
+      expiresAt: '2026-12-01T10:00:00.000Z',
+      durationSec: HOUR,
+      openedByName: 'Marie',
+      openedByHash: 'ab'.repeat(32),
+      certSha256: cert.sha256,
+      backupName: 'b',
+      firstConnectedAt: null,
+      closedAt: null,
+      closeReason: null,
+    };
+    expect(await reporter.opened({ session, password: 'secret-de-session-tres-long', cert })).toEqual({ tunnelToken: 'jeton-du-tunnel-de-test-0000' });
+    const open = sent[0]!.body as InterventionOpenRequest;
+    expect(sent[0]!.path).toBe(HUB_PATHS.interventionOpen);
+    expect(JSON.stringify(open)).not.toContain('secret-de-session');
+    expect(JSON.stringify(open)).not.toContain('Marie');
+    expect(open.openedBy).toBe('ab'.repeat(32));
+    const statement = { hubId, sessionId: session.id, certSha256: cert.sha256, expiresAt: session.expiresAt };
+    expect(verifyInterventionStatement(publicKeyFromJwk(hubKeys.publicKeyJwk), statement, open.relay.signature)).toBe(true);
+    expect(await openSealedText(seal.privateKey, open.sealedPassword, hubId, interventionPasswordKind(session.id))).toBe('secret-de-session-tres-long');
+
+    await reporter.closed({ ...session, closedAt: '2026-12-01T09:30:00.000Z', closeReason: 'customer', firstConnectedAt: '2026-12-01T09:05:00.000Z' });
+    expect(sent[1]!.body as InterventionCloseRequest).toMatchObject({ sessionId: session.id, reason: 'customer', firstConnectedAt: '2026-12-01T09:05:00.000Z' });
   });
 });

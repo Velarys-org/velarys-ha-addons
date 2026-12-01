@@ -1,5 +1,5 @@
 import Type from 'typebox';
-import { HEARTBEAT_INTERVAL_MAX_SEC, HEARTBEAT_INTERVAL_MIN_SEC, HEARTBEAT_SCHEMA_V1, REPLY_TEMPLATES, TICKET_MESSAGE_SCHEMA_V1, TICKET_SCHEMA_V1, } from './constants.js';
+import { HEARTBEAT_INTERVAL_MAX_SEC, HEARTBEAT_INTERVAL_MIN_SEC, HEARTBEAT_SCHEMA_V1, INTERVENTION_CLOSE_SCHEMA_V1, INTERVENTION_DURATIONS_SEC, INTERVENTION_OPEN_SCHEMA_V1, REPLY_TEMPLATES, TICKET_MESSAGE_SCHEMA_V1, TICKET_SCHEMA_V1, } from './constants.js';
 import { SEAL_ALG } from './seal.js';
 /** Clé publique Ed25519 du hub, au format JWK (RFC 8037). */
 export const Ed25519PublicJwk = Type.Object({
@@ -141,6 +141,15 @@ export const HeartbeatV1 = Type.Object({
      * fait depuis le démarrage.
      */
     health: Type.Optional(HealthV1),
+    /**
+     * Intervention à distance (contrat 0.6.0) : une session est-elle ouverte, jusqu'à quand, Velarys
+     * y est-il connecté. Facultatif : absent = agent antérieur.
+     */
+    intervention: Type.Optional(Type.Object({
+        active: Type.Boolean(),
+        until: Type.Union([Type.String({ format: 'date-time' }), Type.Null()]),
+        connected: Type.Boolean(),
+    }, { additionalProperties: false })),
 }, { additionalProperties: false });
 export const HeartbeatResponse = Type.Object({
     accepted: Type.Literal(true),
@@ -148,6 +157,11 @@ export const HeartbeatResponse = Type.Object({
         minimum: HEARTBEAT_INTERVAL_MIN_SEC,
         maximum: HEARTBEAT_INTERVAL_MAX_SEC,
     }),
+    /**
+     * Le tunnel de maintenance de ce hub est-il prêt (contrat 0.6.0) ? Le panneau n'offre
+     * l'intervention qu'à cette condition. Un état, pas une commande : rien ne s'ouvre sans le client.
+     */
+    interventionAvailable: Type.Optional(Type.Boolean()),
 });
 export const HealthResponse = Type.Object({
     status: Type.Literal('ok'),
@@ -225,6 +239,46 @@ export const ReplyKeysResponse = Type.Object({
         originHash: B64u(43, 43),
     }, strict), { maxItems: 16 }),
 }, strict);
+/**
+ * Intervention à distance (contrat 0.6.0). L'ouverture est la preuve de l'accord du client, gardée
+ * par Velarys (le journal de HA ne garde que 10 jours et le client peut l'effacer) : quand, combien
+ * de temps, à quel niveau, et par quel compte HA, en empreinte seulement. Le mot de passe du compte de
+ * maintenance n'y circule que scellé pour le central.
+ */
+const Hex64 = Type.String({ minLength: 64, maxLength: 64, pattern: '^[0-9a-f]+$' });
+export const InterventionLevel = Type.Literal('admin');
+export const InterventionCloseReason = Type.Union([Type.Literal('expired'), Type.Literal('customer'), Type.Literal('restart')]);
+export const InterventionOpenRequest = Type.Object({
+    schema: Type.Literal(INTERVENTION_OPEN_SCHEMA_V1),
+    /** Choisi par le hub ; la déclaration signée le lie à ce hub. */
+    sessionId: Type.String({ format: 'uuid' }),
+    level: InterventionLevel,
+    openedAt: Type.String({ format: 'date-time' }),
+    expiresAt: Type.String({ format: 'date-time' }),
+    durationSec: Type.Union(INTERVENTION_DURATIONS_SEC.map((d) => Type.Literal(d))),
+    /** Empreinte de l'identifiant HA de la personne qui a autorisé ; `null` = inconnue. */
+    openedBy: Type.Union([Hex64, Type.Null()]),
+    relay: Type.Object({
+        certSha256: Hex64,
+        /** Signature Ed25519 de la déclaration (`intervention.ts`), base64url. */
+        signature: B64u(86, 86),
+    }, strict),
+    /** Mot de passe du compte de maintenance, scellé pour le central. */
+    sealedPassword: SealedText,
+}, strict);
+export const InterventionOpenResponse = Type.Object({
+    sessionId: Type.String({ format: 'uuid' }),
+    /** Jeton du connecteur du tunnel de ce hub ; `null` = central de développement, sans tunnel. */
+    tunnel: Type.Union([Type.Object({ token: Type.String({ minLength: 20, maxLength: 4096 }) }, strict), Type.Null()]),
+}, strict);
+export const InterventionCloseRequest = Type.Object({
+    schema: Type.Literal(INTERVENTION_CLOSE_SCHEMA_V1),
+    sessionId: Type.String({ format: 'uuid' }),
+    closedAt: Type.String({ format: 'date-time' }),
+    reason: InterventionCloseReason,
+    firstConnectedAt: Type.Union([Type.String({ format: 'date-time' }), Type.Null()]),
+}, strict);
+export const InterventionCloseResponse = Type.Object({ closed: Type.Literal(true) }, strict);
 /** Clé publique de scellement du central. Lue seulement hors production : en production, elle est épinglée. */
 export const SealKeyResponse = Type.Object({ alg: Type.Literal(SEAL_ALG), kid: B64u(16, 16), publicKey: B64u(43, 43) }, strict);
 /** Erreurs typées : l'add-on agit selon `error`, jamais selon le message. */
@@ -248,6 +302,10 @@ export const HubErrorCode = Type.Union([
     // Fil des demandes (contrat 0.5.0)
     Type.Literal('unknown_ticket'),
     Type.Literal('ticket_closed'),
+    // Intervention à distance (contrat 0.6.0)
+    Type.Literal('intervention_unavailable'),
+    Type.Literal('invalid_relay_signature'),
+    Type.Literal('unknown_session'),
 ]);
 export const HubError = Type.Object({
     error: HubErrorCode,

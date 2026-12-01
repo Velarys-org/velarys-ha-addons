@@ -1,5 +1,5 @@
 /** Version du contrat, recopiée dans l'add-on avec le package vendorisé. */
-export const HUB_API_VERSION = '0.5.2';
+export const HUB_API_VERSION = '0.6.0';
 /** Routes publiques, les seules que le tunnel Cloudflare publie (préfixe `/v1/hub/`). */
 export const HUB_PATHS = {
     enroll: '/v1/hub/enroll',
@@ -12,6 +12,9 @@ export const HUB_PATHS = {
     /** Fil d'une demande (contrat 0.5.0) : message du client, passkeys de signature des réponses. */
     ticketMessages: '/v1/hub/tickets/messages',
     replyKeys: '/v1/hub/reply-keys',
+    /** Intervention à distance (contrat 0.6.0) : preuve de l'accord du client, puis sa clôture. */
+    interventionOpen: '/v1/hub/interventions/open',
+    interventionClose: '/v1/hub/interventions/close',
 };
 /** Schémas de battement que le central accepte. Le central fait autorité : il en ajoute, il en retire. */
 export const HEARTBEAT_SCHEMA_V1 = 'velarys.heartbeat/1';
@@ -69,4 +72,19 @@ export const REPLY_TEMPLATES = [
     'quote_coming',
     'not_possible',
 ];
+/**
+ * Intervention à distance (contrat 0.6.0), ouverte par le client depuis le panneau de son hub. Le
+ * hub envoie la preuve de son accord (quand, combien de temps, à quel niveau, par quel compte HA,
+ * sous forme d'empreinte) et reçoit le jeton du tunnel de maintenance de ce hub. Rien n'est envoyé
+ * au hub sans qu'il l'ait demandé : c'est la réponse à sa requête signée.
+ */
+export const INTERVENTION_OPEN_SCHEMA_V1 = 'velarys.intervention-open/1';
+export const INTERVENTION_CLOSE_SCHEMA_V1 = 'velarys.intervention-close/1';
+/** Durées proposées au client : une heure, une demi-journée, une journée. Jamais de renouvellement. */
+export const INTERVENTION_DURATIONS_SEC = [3600, 4 * 3600, 24 * 3600];
+/**
+ * Nom de connexion du compte « Velarys maintenance » que le hub active pendant une session. Pas
+ * « velarys » seul : c'est souvent celui du compte propriétaire créé à l'installation.
+ */
+export const INTERVENTION_USERNAME = 'velarys-maintenance';
 //# sourceMappingURL=constants.js.map

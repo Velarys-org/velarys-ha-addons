@@ -1,4 +1,5 @@
 import { setTimeout as sleep } from 'node:timers/promises';
+import { INTERVENTION_USERNAME } from '@velarys/hub-api';
 import type { HaWs } from './ha-ws.js';
 
 /**
@@ -12,8 +13,8 @@ import type { HaWs } from './ha-ws.js';
  * - la sauvegarde passe par l'intégration backup de Core, sans rôle Supervisor élevé.
  */
 export const MAINTENANCE_NAME = 'Velarys maintenance';
-/** Nom de connexion : « velarys » seul est souvent déjà pris (compte propriétaire créé à l'installation). */
-export const MAINTENANCE_USERNAME = 'velarys-maintenance';
+/** Nom de connexion, partagé avec le central : « velarys » seul est souvent pris (compte propriétaire). */
+export const MAINTENANCE_USERNAME = INTERVENTION_USERNAME;
 const NOTIFICATION_ID = 'velarys_intervention';
 const BACKUP_TIMEOUT_MS = 10 * 60_000;
 

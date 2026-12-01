@@ -1,0 +1,96 @@
+import {
+  HUB_PATHS,
+  INTERVENTION_CLOSE_SCHEMA_V1,
+  INTERVENTION_OPEN_SCHEMA_V1,
+  interventionPasswordKind,
+  privateKeyFromPem,
+  sealText,
+  signInterventionStatement,
+  type InterventionCloseRequest,
+  type InterventionCloseResponse,
+  type InterventionOpenRequest,
+  type InterventionOpenResponse,
+} from '@velarys/hub-api';
+import type { SessionCert } from './cert.js';
+import { signedPost } from './central.js';
+import type { HubIdentity } from './identity.js';
+import type { SessionRecord } from './intervention.js';
+import { resolveSealKey } from './tickets.js';
+
+/**
+ * Ce que le hub dit au central d'une intervention (contrat 0.6.0) : la preuve de l'accord du client
+ * à l'ouverture, puis la fin. Le mot de passe du compte de maintenance part scellé pour le central,
+ * l'empreinte du certificat de la session part signée par la clé du hub : le poste de Velarys la
+ * vérifie lui-même, sans croire le central sur parole.
+ */
+export interface CentralReporterDeps {
+  centralUrl: string;
+  loadIdentity(): Promise<HubIdentity | null>;
+  post?: typeof signedPost;
+  fetchImpl?: typeof fetch;
+}
+
+export function centralReporter(deps: CentralReporterDeps) {
+  const post = deps.post ?? signedPost;
+
+  async function enrolled(): Promise<HubIdentity> {
+    const identity = await deps.loadIdentity();
+    if (!identity || identity.revokedAt) throw new Error('hub non enrôlé auprès du central');
+    return identity;
+  }
+
+  return {
+    /** Lève si le central n'a pas enregistré l'accord : la session est alors annulée. */
+    async opened(info: { session: SessionRecord; password: string; cert: SessionCert }): Promise<{ tunnelToken: string | null }> {
+      const identity = await enrolled();
+      const sealKey = await resolveSealKey(deps.centralUrl, deps.fetchImpl);
+      if (!sealKey.ok) throw new Error(`clé de scellement indisponible (${sealKey.error})`);
+      const privateKey = privateKeyFromPem(identity.privateKeyPem);
+      const { session } = info;
+      const body: InterventionOpenRequest = {
+        schema: INTERVENTION_OPEN_SCHEMA_V1,
+        sessionId: session.id,
+        level: 'admin',
+        openedAt: session.openedAt,
+        expiresAt: session.expiresAt,
+        durationSec: session.durationSec as InterventionOpenRequest['durationSec'],
+        openedBy: session.openedByHash,
+        relay: {
+          certSha256: session.certSha256,
+          signature: signInterventionStatement(privateKey, {
+            hubId: identity.hubId,
+            sessionId: session.id,
+            certSha256: session.certSha256,
+            expiresAt: session.expiresAt,
+          }),
+        },
+        sealedPassword: await sealText(sealKey.value, info.password, identity.hubId, interventionPasswordKind(session.id)),
+      };
+      const res = await post<InterventionOpenResponse>(deps.centralUrl, HUB_PATHS.interventionOpen, body, {
+        privateKey,
+        keyId: identity.hubId,
+      });
+      if (res.kind === 'ok') return { tunnelToken: res.body.tunnel?.token ?? null };
+      throw new Error(res.kind === 'rejected' ? `${res.error}: ${res.message}` : `central injoignable: ${res.detail}`);
+    },
+
+    /** Lève si la fin n'a pas été remise (à renvoyer plus tard). Une session inconnue du central est réglée. */
+    async closed(session: SessionRecord): Promise<void> {
+      const identity = await enrolled();
+      const body: InterventionCloseRequest = {
+        schema: INTERVENTION_CLOSE_SCHEMA_V1,
+        sessionId: session.id,
+        closedAt: session.closedAt ?? new Date().toISOString(),
+        reason: session.closeReason ?? 'restart',
+        firstConnectedAt: session.firstConnectedAt,
+      };
+      const res = await post<InterventionCloseResponse>(deps.centralUrl, HUB_PATHS.interventionClose, body, {
+        privateKey: privateKeyFromPem(identity.privateKeyPem),
+        keyId: identity.hubId,
+      });
+      if (res.kind === 'ok') return;
+      if (res.kind === 'rejected' && res.error === 'unknown_session') return;
+      throw new Error(res.kind === 'rejected' ? `${res.error}: ${res.message}` : `central injoignable: ${res.detail}`);
+    },
+  };
+}

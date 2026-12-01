@@ -180,11 +180,25 @@ export declare const HeartbeatV1: Type.TObject<{
         }>, Type.TNull]>;
         probeErrors: Type.TArray<Type.TString>;
     }>>;
+    /**
+     * Intervention à distance (contrat 0.6.0) : une session est-elle ouverte, jusqu'à quand, Velarys
+     * y est-il connecté. Facultatif : absent = agent antérieur.
+     */
+    intervention: Type.TOptional<Type.TObject<{
+        active: Type.TBoolean;
+        until: Type.TUnion<[Type.TString, Type.TNull]>;
+        connected: Type.TBoolean;
+    }>>;
 }>;
 export type HeartbeatV1 = Type.Static<typeof HeartbeatV1>;
 export declare const HeartbeatResponse: Type.TObject<{
     accepted: Type.TLiteral<true>;
     nextIntervalSec: Type.TInteger;
+    /**
+     * Le tunnel de maintenance de ce hub est-il prêt (contrat 0.6.0) ? Le panneau n'offre
+     * l'intervention qu'à cette condition. Un état, pas une commande : rien ne s'ouvre sans le client.
+     */
+    interventionAvailable: Type.TOptional<Type.TBoolean>;
 }>;
 export type HeartbeatResponse = Type.Static<typeof HeartbeatResponse>;
 export declare const HealthResponse: Type.TObject<{
@@ -383,6 +397,53 @@ export declare const ReplyKeysResponse: Type.TObject<{
     }>>;
 }>;
 export type ReplyKeysResponse = Type.Static<typeof ReplyKeysResponse>;
+export declare const InterventionLevel: Type.TLiteral<"admin">;
+export declare const InterventionCloseReason: Type.TUnion<[Type.TLiteral<"expired">, Type.TLiteral<"customer">, Type.TLiteral<"restart">]>;
+export type InterventionCloseReason = Type.Static<typeof InterventionCloseReason>;
+export declare const InterventionOpenRequest: Type.TObject<{
+    schema: Type.TLiteral<"velarys.intervention-open/1">;
+    /** Choisi par le hub ; la déclaration signée le lie à ce hub. */
+    sessionId: Type.TString;
+    level: Type.TLiteral<"admin">;
+    openedAt: Type.TString;
+    expiresAt: Type.TString;
+    durationSec: Type.TUnion<Type.TLiteral<number>[]>;
+    /** Empreinte de l'identifiant HA de la personne qui a autorisé ; `null` = inconnue. */
+    openedBy: Type.TUnion<[Type.TString, Type.TNull]>;
+    relay: Type.TObject<{
+        certSha256: Type.TString;
+        /** Signature Ed25519 de la déclaration (`intervention.ts`), base64url. */
+        signature: Type.TString;
+    }>;
+    /** Mot de passe du compte de maintenance, scellé pour le central. */
+    sealedPassword: Type.TObject<{
+        kid: Type.TString;
+        enc: Type.TString;
+        /** 2 000 caractères de 4 octets au pire, plus l'étiquette GCM, en base64url. */
+        ct: Type.TString;
+    }>;
+}>;
+export type InterventionOpenRequest = Type.Static<typeof InterventionOpenRequest>;
+export declare const InterventionOpenResponse: Type.TObject<{
+    sessionId: Type.TString;
+    /** Jeton du connecteur du tunnel de ce hub ; `null` = central de développement, sans tunnel. */
+    tunnel: Type.TUnion<[Type.TObject<{
+        token: Type.TString;
+    }>, Type.TNull]>;
+}>;
+export type InterventionOpenResponse = Type.Static<typeof InterventionOpenResponse>;
+export declare const InterventionCloseRequest: Type.TObject<{
+    schema: Type.TLiteral<"velarys.intervention-close/1">;
+    sessionId: Type.TString;
+    closedAt: Type.TString;
+    reason: Type.TUnion<[Type.TLiteral<"expired">, Type.TLiteral<"customer">, Type.TLiteral<"restart">]>;
+    firstConnectedAt: Type.TUnion<[Type.TString, Type.TNull]>;
+}>;
+export type InterventionCloseRequest = Type.Static<typeof InterventionCloseRequest>;
+export declare const InterventionCloseResponse: Type.TObject<{
+    closed: Type.TLiteral<true>;
+}>;
+export type InterventionCloseResponse = Type.Static<typeof InterventionCloseResponse>;
 /** Clé publique de scellement du central. Lue seulement hors production : en production, elle est épinglée. */
 export declare const SealKeyResponse: Type.TObject<{
     alg: Type.TLiteral<"hpke-x25519-hkdfsha256-aes128gcm">;
@@ -391,10 +452,10 @@ export declare const SealKeyResponse: Type.TObject<{
 }>;
 export type SealKeyResponse = Type.Static<typeof SealKeyResponse>;
 /** Erreurs typées : l'add-on agit selon `error`, jamais selon le message. */
-export declare const HubErrorCode: Type.TUnion<[Type.TLiteral<"invalid_request">, Type.TLiteral<"invalid_signature">, Type.TLiteral<"unknown_hub">, Type.TLiteral<"revoked">, Type.TLiteral<"replayed">, Type.TLiteral<"code_invalid">, Type.TLiteral<"code_used">, Type.TLiteral<"code_expired">, Type.TLiteral<"key_already_enrolled">, Type.TLiteral<"unsupported_schema">, Type.TLiteral<"tickets_disabled">, Type.TLiteral<"unknown_seal_key">, Type.TLiteral<"undecryptable">, Type.TLiteral<"message_too_long">, Type.TLiteral<"rate_limited">, Type.TLiteral<"unknown_ticket">, Type.TLiteral<"ticket_closed">]>;
+export declare const HubErrorCode: Type.TUnion<[Type.TLiteral<"invalid_request">, Type.TLiteral<"invalid_signature">, Type.TLiteral<"unknown_hub">, Type.TLiteral<"revoked">, Type.TLiteral<"replayed">, Type.TLiteral<"code_invalid">, Type.TLiteral<"code_used">, Type.TLiteral<"code_expired">, Type.TLiteral<"key_already_enrolled">, Type.TLiteral<"unsupported_schema">, Type.TLiteral<"tickets_disabled">, Type.TLiteral<"unknown_seal_key">, Type.TLiteral<"undecryptable">, Type.TLiteral<"message_too_long">, Type.TLiteral<"rate_limited">, Type.TLiteral<"unknown_ticket">, Type.TLiteral<"ticket_closed">, Type.TLiteral<"intervention_unavailable">, Type.TLiteral<"invalid_relay_signature">, Type.TLiteral<"unknown_session">]>;
 export type HubErrorCode = Type.Static<typeof HubErrorCode>;
 export declare const HubError: Type.TObject<{
-    error: Type.TUnion<[Type.TLiteral<"invalid_request">, Type.TLiteral<"invalid_signature">, Type.TLiteral<"unknown_hub">, Type.TLiteral<"revoked">, Type.TLiteral<"replayed">, Type.TLiteral<"code_invalid">, Type.TLiteral<"code_used">, Type.TLiteral<"code_expired">, Type.TLiteral<"key_already_enrolled">, Type.TLiteral<"unsupported_schema">, Type.TLiteral<"tickets_disabled">, Type.TLiteral<"unknown_seal_key">, Type.TLiteral<"undecryptable">, Type.TLiteral<"message_too_long">, Type.TLiteral<"rate_limited">, Type.TLiteral<"unknown_ticket">, Type.TLiteral<"ticket_closed">]>;
+    error: Type.TUnion<[Type.TLiteral<"invalid_request">, Type.TLiteral<"invalid_signature">, Type.TLiteral<"unknown_hub">, Type.TLiteral<"revoked">, Type.TLiteral<"replayed">, Type.TLiteral<"code_invalid">, Type.TLiteral<"code_used">, Type.TLiteral<"code_expired">, Type.TLiteral<"key_already_enrolled">, Type.TLiteral<"unsupported_schema">, Type.TLiteral<"tickets_disabled">, Type.TLiteral<"unknown_seal_key">, Type.TLiteral<"undecryptable">, Type.TLiteral<"message_too_long">, Type.TLiteral<"rate_limited">, Type.TLiteral<"unknown_ticket">, Type.TLiteral<"ticket_closed">, Type.TLiteral<"intervention_unavailable">, Type.TLiteral<"invalid_relay_signature">, Type.TLiteral<"unknown_session">]>;
     message: Type.TString;
 }>;
 export type HubError = Type.Static<typeof HubError>;

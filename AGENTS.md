@@ -78,7 +78,12 @@ ici : ce dépôt ne porte ni chemin local, ni infrastructure, ni donnée client.
   passe change en supprimant puis recréant l'identifiant ; cette suppression vise un nom
   d'utilisateur, d'où la règle de ne l'appeler que si **notre** compte a un identifiant (jamais
   toucher un compte du client). Ni le mot de passe ni la clé du certificat ne sont écrits sur
-  disque. L'intervention reste fermée tant que l'agent ne sait pas le tunnel prêt.
+  disque. L'intervention reste fermée tant que la réponse du central au battement ne dit pas le
+  tunnel du hub prêt (`interventionAvailable`, gardé dans `/data/intervention.json`). **Pas de
+  session sans preuve** (`src/intervention-central.ts`, contrat 0.6.0) : si le central n'enregistre
+  pas l'accord (heure, durée, empreinte du compte HA, empreinte du certificat signée par la clé du
+  hub, mot de passe scellé), la session est annulée. La fin lui est remise, et renvoyée au battement
+  suivant si elle n'est pas passée. Le jeton du tunnel reçu en réponse ne vit qu'en mémoire.
 - **`velarys/apparmor.txt` confine l'agent** (note de sécurité 8/8) : lecture de `/app`, écriture dans
   `/data` seulement, aucun programme lancé hors Node, d'où l'`ENTRYPOINT` direct du `Dockerfile` (sans
   le `docker-entrypoint.sh` de l'image, qui passe par un shell). Toute fonction qui touche un nouveau

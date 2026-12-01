@@ -53,7 +53,13 @@ export interface InterventionStore {
   accountUserId: string | null;
   active: SessionRecord | null;
   history: SessionRecord[];
+  /** Dernière réponse du central : le tunnel de ce hub est-il prêt ? Gardée pour l'après-redémarrage. */
+  available: boolean;
+  /** Fins de session pas encore remises au central, renvoyées au battement suivant. */
+  unreported: SessionRecord[];
 }
+
+const emptyStore = (): InterventionStore => ({ accountUserId: null, active: null, history: [], available: false, unreported: [] });
 
 export interface SessionView extends SessionRecord {
   connected: boolean;
@@ -80,15 +86,19 @@ export interface Opener {
 export interface InterventionDeps {
   ha: HaActions;
   startRelay(cert: SessionCert, onConnect: () => void): Promise<Relay>;
-  /** Le tunnel de ce hub est-il prêt ? (étape suivante : la réponse du central au battement.) */
-  available(): boolean;
+  /**
+   * Le tunnel de ce hub est-il prêt ? Par défaut, la dernière réponse du central au battement
+   * (`setAvailability`) ; remplaçable pour les essais.
+   */
+  available?(): boolean;
   loadStore?(): Promise<InterventionStore>;
   saveStore?(store: InterventionStore): Promise<void>;
   /**
    * Après l'ouverture locale, avant de prévenir le client : transmettre la session à Velarys (mot
    * de passe, empreinte). Un échec annule la session : pas d'accès sans preuve de l'accord.
    */
-  onOpened?(info: { session: SessionRecord; password: string; cert: SessionCert }): Promise<void>;
+  onOpened?(info: { session: SessionRecord; password: string; cert: SessionCert }): Promise<{ tunnelToken: string | null } | void>;
+  /** Remettre la fin au central ; une erreur la garde pour un renvoi au battement suivant. */
   onClosed?(session: SessionRecord): Promise<void>;
   now?(): Date;
 }
@@ -96,9 +106,9 @@ export interface InterventionDeps {
 export async function loadInterventionStore(file = INTERVENTION_FILE): Promise<InterventionStore> {
   try {
     const data = JSON.parse(await readFile(file, 'utf8')) as Partial<InterventionStore>;
-    return { accountUserId: data.accountUserId ?? null, active: data.active ?? null, history: data.history ?? [] };
+    return { ...emptyStore(), ...data };
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return { accountUserId: null, active: null, history: [] };
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return emptyStore();
     throw error;
   }
 }
@@ -146,6 +156,8 @@ export class InterventionService {
   private storeLoad: Promise<InterventionStore> | null = null;
   private pending: Promise<unknown> = Promise.resolve();
   private localeCache: HaLocale | null = null;
+  /** Jeton du connecteur de tunnel remis par le central pour la session en cours (jamais écrit sur disque). */
+  private tunnelToken: string | null = null;
 
   constructor(private readonly deps: InterventionDeps) {}
 
@@ -155,8 +167,45 @@ export class InterventionService {
 
   private async getStore(): Promise<InterventionStore> {
     // Une seule lecture, partagée : deux appels simultanés doivent voir le même objet.
-    this.storeLoad ??= (this.deps.loadStore ?? (() => loadInterventionStore()))().then((store) => (this.store = store));
+    this.storeLoad ??= (this.deps.loadStore ?? (() => loadInterventionStore()))().then((store) => (this.store = { ...emptyStore(), ...store }));
     return this.storeLoad;
+  }
+
+  private isAvailable(): boolean {
+    return this.deps.available ? this.deps.available() : (this.store?.available ?? false);
+  }
+
+  /** Réponse du central au battement : le tunnel de ce hub est-il prêt ? */
+  async setAvailability(available: boolean): Promise<void> {
+    const store = await this.getStore();
+    if (store.available === available) return;
+    store.available = available;
+    await this.save();
+    log.info(available ? 'Intervention à distance disponible' : 'Intervention à distance indisponible');
+  }
+
+  /** Ce que le battement dit de l'intervention : état technique, sans qui ni quoi. */
+  heartbeatState(): { active: boolean; until: string | null; connected: boolean } {
+    const session = this.phase === 'active' ? this.store?.active : null;
+    return { active: Boolean(session), until: session?.expiresAt ?? null, connected: (this.relay?.stats().open ?? 0) > 0 };
+  }
+
+  /** Renvoie au central les fins de session qu'il n'a pas reçues (appelé après chaque battement). */
+  async retryReports(): Promise<void> {
+    const store = await this.getStore();
+    if (!store.unreported.length || !this.deps.onClosed) return;
+    const left: SessionRecord[] = [];
+    for (const session of store.unreported) {
+      try {
+        await this.deps.onClosed(session);
+      } catch {
+        left.push(session);
+      }
+    }
+    if (left.length !== store.unreported.length) {
+      store.unreported = left;
+      await this.save();
+    }
   }
 
   private async save(): Promise<void> {
@@ -203,7 +252,7 @@ export class InterventionService {
       ? { ...store.active, connected: (this.relay?.stats().open ?? 0) > 0 }
       : null;
     return {
-      available: this.deps.available(),
+      available: this.isAvailable(),
       phase: this.phase,
       session,
       history: store.history,
@@ -217,7 +266,8 @@ export class InterventionService {
    * panneau suit la phase `opening` puis `active`, ou lit l'erreur.
    */
   async open(durationSec: number, opener: Opener): Promise<InterventionResult> {
-    if (!this.deps.available()) return { ok: false, error: 'not_available' };
+    await this.getStore(); // la disponibilité gardée vit dans l'état, à lire avant de décider
+    if (!this.isAvailable()) return { ok: false, error: 'not_available' };
     if (!(DURATIONS_SEC as readonly number[]).includes(durationSec)) return { ok: false, error: 'invalid_duration' };
     if (this.phase !== 'idle') return { ok: false, error: 'busy' };
     this.phase = 'opening';
@@ -281,7 +331,10 @@ export class InterventionService {
 
     if (this.deps.onOpened) {
       try {
-        await this.deps.onOpened({ session, password, cert });
+        const answer = await this.deps.onOpened({ session, password, cert });
+        this.tunnelToken = answer?.tunnelToken ?? null;
+        // Le connecteur du tunnel arrive à l'étape suivante ; d'ici là, accès en réseau local seulement.
+        if (this.tunnelToken) log.info('Intervention : jeton du tunnel reçu du central');
       } catch (error) {
         return fail('central_failed', (error as Error).message);
       }
@@ -328,6 +381,7 @@ export class InterventionService {
     this.timer = null;
     await this.relay?.stop().catch(() => undefined);
     this.relay = null;
+    this.tunnelToken = null;
     await this.disableAccount();
     await this.finish(reason);
     this.phase = 'idle';
@@ -345,7 +399,15 @@ export class InterventionService {
     log.info('Intervention close', { session: session.id, reason });
     const { m, time } = await this.texts();
     await this.tell(m.logClosed[reason], m.closed(time(session.closedAt)));
-    await this.deps.onClosed?.(session).catch((e: Error) => log.warning('Intervention : clôture non transmise', { detail: e.message }));
+    if (this.deps.onClosed) {
+      try {
+        await this.deps.onClosed(session);
+      } catch (error) {
+        log.warning('Intervention : fin non remise au central, renvoi au prochain battement', { detail: (error as Error).message });
+        store.unreported = [...store.unreported, session].slice(-HISTORY_MAX);
+        await this.save();
+      }
+    }
   }
 
   /** Désactive le compte ; en cas d'échec (HA pas prêt), réessaie chaque minute jusqu'au succès. */

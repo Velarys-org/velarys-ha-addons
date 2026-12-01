@@ -2,11 +2,12 @@ import { access, readFile, writeFile } from 'node:fs/promises';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { HUB_API_VERSION } from '@velarys/hub-api';
 import { run } from './agent.js';
-import { createHaActions, MAINTENANCE_USERNAME } from './ha-actions.js';
+import { createHaActions } from './ha-actions.js';
 import { openHaWs } from './ha-ws.js';
 import { collectHealth, HealthCache } from './health.js';
 import { loadIdentity, saveIdentity } from './identity.js';
 import { InterventionService } from './intervention.js';
+import { centralReporter } from './intervention-central.js';
 import { log, setLogLevel } from './log.js';
 import { readOptions } from './options.js';
 import { startPanel } from './panel.js';
@@ -49,28 +50,17 @@ const tickets = new TicketService({
   loadIdentity: () => loadIdentity(),
   saveIdentity: (identity) => saveIdentity(identity),
 });
-// Intervention à distance. Fermée tant que le tunnel de ce hub n'est pas prêt : à cette étape, seule
-// la variable VELARYS_INTERVENTION_AVAILABLE (copie d'essai locale) l'ouvre.
-const devIntervention = process.env['VELARYS_INTERVENTION_DEV'] === '1';
+// Intervention à distance (contrat 0.6.0) : offerte seulement quand le central dit le tunnel du hub
+// prêt ; l'accord du client et la fin de session lui sont remis, signés par le hub.
+const reporter = centralReporter({ centralUrl: options.central_url, loadIdentity: () => loadIdentity() });
 intervention = new InterventionService({
   ha: createHaActions(() => openHaWs(token)),
-  available: () => process.env['VELARYS_INTERVENTION_AVAILABLE'] === '1',
   startRelay: async (cert, onConnect) => {
     const core = await supervisor.data<{ port?: number; ssl?: boolean }>('/core/info');
     return startRelay({ cert, onConnect, upstream: { host: 'homeassistant', port: core?.port ?? 8123, tls: core?.ssl === true } });
   },
-  // Essai local seulement, sans central : le mot de passe ne part nulle part, il est écrit au journal.
-  ...(devIntervention
-    ? {
-        onOpened: async ({ session, password }) =>
-          log.warning('ESSAI LOCAL : identifiants de la session (ne jamais activer en production)', {
-            session: session.id,
-            username: MAINTENANCE_USERNAME,
-            password,
-            certSha256: session.certSha256,
-          }),
-      }
-    : {}),
+  onOpened: (info) => reporter.opened(info),
+  onClosed: (session) => reporter.closed(session),
 });
 await intervention.recover().catch((error: Error) => log.error('Intervention : reprise au démarrage en erreur', { detail: error.message }));
 
@@ -97,4 +87,9 @@ await run({
   loadIdentity: () => loadIdentity(),
   saveIdentity: (identity) => saveIdentity(identity),
   sleep: (ms) => sleep(ms),
+  interventionState: () => intervention?.heartbeatState(),
+  onBeat: async (response) => {
+    await intervention?.setAvailability(response.interventionAvailable === true);
+    await intervention?.retryReports();
+  },
 });
