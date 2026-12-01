@@ -2,8 +2,10 @@
 
 # Profil AppArmor de l'add-on : tout ce qui n'est pas listé ici est refusé, même si quelqu'un
 # prenait la main sur l'agent. Le Supervisor remplace le nom « velarys » par l'ID de l'app.
-# Pas de S6 ni de shell au démarrage : docker-init lance Node (ENTRYPOINT du Dockerfile), qui
-# n'exécute rien d'autre. Tout nouvel accès se teste d'abord en ajoutant `complain` aux flags.
+# Pas de S6 ni de shell au démarrage : docker-init lance Node (ENTRYPOINT du Dockerfile). Node ne
+# lance qu'un seul programme : cloudflared, pendant une intervention, sous son propre profil (en bas),
+# sans accès à /data. Tout nouvel accès se teste d'abord en ajoutant `complain` aux flags.
+# Le profil enfant est indenté : le Supervisor ne renomme que la ligne `profile` en début de ligne.
 profile velarys flags=(attach_disconnected,mediate_deleted) {
   #include <abstractions/base>
 
@@ -44,4 +46,39 @@ profile velarys flags=(attach_disconnected,mediate_deleted) {
   network inet6 stream,
   network inet dgram,
   network inet6 dgram,
+
+  # Intervention à distance : le connecteur du tunnel, dans son propre profil, arrêté par l'agent
+  /usr/local/bin/cloudflared cx -> cloudflared,
+  signal (send) peer=@{profile_name}//cloudflared,
+
+  profile cloudflared flags=(attach_disconnected,mediate_deleted) {
+    #include <abstractions/base>
+
+    /usr/local/bin/cloudflared mr,
+    signal (receive),
+
+    # Ce que le runtime Go lit du système
+    @{PROC}/** r,
+    /sys/fs/cgroup/** r,
+    /sys/kernel/mm/transparent_hugepage/** r,
+    /dev/urandom r,
+    /dev/null rw,
+
+    # Résolution de noms et certificats, pour joindre Cloudflare
+    /etc/hosts r,
+    /etc/resolv.conf r,
+    /etc/nsswitch.conf r,
+    /etc/passwd r,
+    /etc/group r,
+    /etc/ssl/** r,
+
+    # Vers Cloudflare (QUIC en UDP, ou HTTP/2 en TCP) et vers le relais local
+    network inet stream,
+    network inet6 stream,
+    network inet dgram,
+    network inet6 dgram,
+
+    # Ni l'identité du hub, ni les demandes, ni les options
+    deny /data/** rwklx,
+  }
 }

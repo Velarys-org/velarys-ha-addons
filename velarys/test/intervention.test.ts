@@ -706,3 +706,33 @@ describe('relevé d’activité de la session', () => {
     expect(closed).toEqual([2]);
   });
 });
+
+describe('tunnel de la session', () => {
+  it('démarre avec le jeton du central et s’arrête à la fermeture', async () => {
+    const ha = new FakeHa();
+    let store: InterventionStore = { accountUserId: null, active: null, history: [], available: true, unreported: [] };
+    const started: string[] = [];
+    let stopped = 0;
+    const svc = new InterventionService({
+      ha: { ...createHaActions(async () => ha.ws(), { pollMs: 1 }), notify: async () => undefined, logbook: async () => undefined },
+      startRelay: fakeRelay().start,
+      loadStore: async () => structuredClone(store),
+      saveStore: async (s) => {
+        store = structuredClone(s);
+      },
+      onOpened: async () => ({ tunnelToken: 'jeton-du-tunnel', ticketId: TICKET_ID }),
+      startTunnel: (token) => {
+        started.push(token);
+        return { state: () => 'connected', stop: async () => void (stopped += 1) };
+      },
+    });
+    await svc.open(HOUR, { id: null, name: null });
+    await svc.settled();
+    expect(started).toEqual(['jeton-du-tunnel']);
+    expect((await svc.status()).tunnel).toBe('connected');
+    await svc.close('customer');
+    expect(stopped).toBe(1);
+    expect((await svc.status()).tunnel).toBe('none');
+    expect(JSON.stringify(store)).not.toContain('jeton-du-tunnel');
+  });
+});

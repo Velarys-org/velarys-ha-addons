@@ -7,6 +7,7 @@ import type { HaActions, HaLocale } from './ha-actions.js';
 import { log } from './log.js';
 import { INTERVENTION_FILE } from './paths.js';
 import type { Relay } from './relay.js';
+import type { Tunnel, TunnelState } from './tunnel.js';
 
 /**
  * Intervention à distance, ouverte par le client depuis le panneau, au niveau administrateur.
@@ -91,6 +92,8 @@ export interface InterventionStatus {
   history: SessionSummary[];
   /** Échec de la dernière ouverture, effacé à la suivante. */
   error: InterventionError | null;
+  /** Connecteur du tunnel pendant la session ; `none` = pas de tunnel (central de développement). */
+  tunnel: TunnelState | 'none';
   durations: readonly number[];
 }
 
@@ -122,6 +125,8 @@ export interface InterventionDeps {
     /** Ce que le client attend, ou une phrase par défaut : le premier message du fil. */
     note: string;
   }): Promise<{ tunnelToken: string | null; ticketId?: string } | void>;
+  /** Connecteur du tunnel de maintenance, lancé avec le jeton remis par le central (`tunnel.ts`). */
+  startTunnel?(token: string): Tunnel;
   /** Garder sur le hub le premier message du fil (le central ne renvoie jamais le texte du client). */
   onTicket?(ticketId: string, text: string, createdAt: string): Promise<void>;
   /**
@@ -208,6 +213,7 @@ export class InterventionService {
   private localeCache: HaLocale | null = null;
   /** Jeton du connecteur de tunnel remis par le central pour la session en cours (jamais écrit sur disque). */
   private tunnelToken: string | null = null;
+  private tunnel: Tunnel | null = null;
 
   constructor(private readonly deps: InterventionDeps) {}
 
@@ -306,6 +312,7 @@ export class InterventionService {
       session,
       history: store.history.map(summary),
       error: this.lastError,
+      tunnel: this.tunnel?.state() ?? 'none',
       durations: DURATIONS_SEC,
     };
   }
@@ -337,6 +344,8 @@ export class InterventionService {
     const expiresAt = new Date(openedAt.getTime() + durationSec * 1000);
     const fail = async (error: InterventionError, detail: string) => {
       log.error('Intervention : ouverture impossible', { error, detail });
+      await this.tunnel?.stop().catch(() => undefined);
+      this.tunnel = null;
       await this.relay?.stop().catch(() => undefined);
       this.relay = null;
       await this.deps.ha.disableMaintenanceAccount(store.accountUserId).catch(() => undefined);
@@ -395,8 +404,8 @@ export class InterventionService {
             log.warning('Intervention : copie locale du fil impossible', { detail: e.message }),
           );
         }
-        // Le connecteur du tunnel arrive à l'étape suivante ; d'ici là, accès en réseau local seulement.
-        if (this.tunnelToken) log.info('Intervention : jeton du tunnel reçu du central');
+        // Sans jeton (central de développement), l'accès reste en réseau local, par le relais seul.
+        if (this.tunnelToken && this.deps.startTunnel) this.tunnel = this.deps.startTunnel(this.tunnelToken);
       } catch (error) {
         return fail('central_failed', (error as Error).message);
       }
@@ -484,6 +493,8 @@ export class InterventionService {
     this.donePoll = null;
     if (this.activitySave) clearInterval(this.activitySave);
     this.activitySave = null;
+    await this.tunnel?.stop().catch(() => undefined);
+    this.tunnel = null;
     await this.relay?.stop().catch(() => undefined);
     this.relay = null;
     this.tunnelToken = null;
@@ -554,6 +565,8 @@ export class InterventionService {
     if (this.donePoll) clearInterval(this.donePoll);
     if (this.activitySave) clearInterval(this.activitySave);
     await this.saveActivity().catch(() => undefined);
+    await this.tunnel?.stop().catch(() => undefined);
+    this.tunnel = null;
     if (this.retryTimer) clearTimeout(this.retryTimer);
     await this.relay?.stop().catch(() => undefined);
     this.relay = null;

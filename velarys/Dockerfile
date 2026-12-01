@@ -11,6 +11,22 @@ COPY tsconfig.base.json tsconfig.build.json ./
 COPY src src
 RUN yarn build && yarn workspaces focus --production
 
+# Connecteur du tunnel de maintenance (intervention à distance) : binaire officiel de Cloudflare, à
+# version et empreinte SHA-256 épinglées (notes de publication et API GitHub concordantes). Une
+# empreinte différente fait échouer la construction.
+FROM node:24-alpine AS cloudflared
+ARG BUILD_ARCH=amd64
+ARG CLOUDFLARED_VERSION=2026.11.2
+RUN set -eu; \
+    case "$BUILD_ARCH" in \
+      amd64) asset=amd64; sum=56f13335143ec0e22772963290683a84a04114a35ec64cbc794a4d39ff9bb8cf ;; \
+      aarch64) asset=arm64; sum=04a7b7f08bce85d56b26ffe1fdbfbb21a074495a363d16f0783c40e25b5c5281 ;; \
+      *) echo "architecture non prise en charge : $BUILD_ARCH" >&2; exit 1 ;; \
+    esac; \
+    wget -q -O /cloudflared "https://github.com/cloudflare/cloudflared/releases/download/${CLOUDFLARED_VERSION}/cloudflared-linux-${asset}"; \
+    echo "${sum}  /cloudflared" | sha256sum -c -; \
+    chmod 0755 /cloudflared
+
 FROM node:24-alpine
 ARG BUILD_ARCH=amd64
 ARG BUILD_VERSION=0.1.0
@@ -19,6 +35,7 @@ WORKDIR /app
 COPY --from=build /app/node_modules node_modules
 COPY --from=build /app/vendor vendor
 COPY --from=build /app/dist dist
+COPY --from=cloudflared /cloudflared /usr/local/bin/cloudflared
 # Panneau des demandes (ingress) : HTML, CSS et JS servis tels quels par l'agent.
 COPY panel panel
 COPY package.json ./

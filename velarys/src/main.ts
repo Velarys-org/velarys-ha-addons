@@ -13,6 +13,7 @@ import { readOptions } from './options.js';
 import { startPanel } from './panel.js';
 import { OPTIONS_FILE, PANEL_SHOWN_FILE } from './paths.js';
 import { startRelay } from './relay.js';
+import { startTunnel } from './tunnel.js';
 import { SupervisorClient } from './supervisor.js';
 import { TicketService } from './tickets.js';
 
@@ -60,6 +61,7 @@ intervention = new InterventionService({
     return startRelay({ cert, onConnect, tap, upstream: { host: 'homeassistant', port: core?.port ?? 8123, tls: core?.ssl === true } });
   },
   onOpened: (info) => reporter.opened(info),
+  startTunnel: (token) => startTunnel(token),
   onTicket: (ticketId, text, createdAt) => tickets.rememberIntervention(ticketId, text, createdAt),
   // Fin signalée par Velarys : le message type `intervention_done` dans le fil de la session.
   velarysDone: async (session) => {

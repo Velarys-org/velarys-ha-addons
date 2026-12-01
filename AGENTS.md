@@ -100,8 +100,15 @@ ici : ce dépôt ne porte ni chemin local, ni infrastructure, ni donnée client.
   (« Ce que Velarys a consulté ») : requêtes et commandes brutes inquiétaient plus qu'elles ne
   rassuraient (décision d'Arnaud, 01/12/2026). Le relevé complet ne va qu'au central. Le fil d'une demande se relit toutes les 5 s.
 - **`velarys/apparmor.txt` confine l'agent** (note de sécurité 8/8) : lecture de `/app`, écriture dans
-  `/data` seulement, aucun programme lancé hors Node, d'où l'`ENTRYPOINT` direct du `Dockerfile` (sans
-  le `docker-entrypoint.sh` de l'image, qui passe par un shell). Toute fonction qui touche un nouveau
+  `/data` seulement, un seul programme lancé hors Node, d'où l'`ENTRYPOINT` direct du `Dockerfile`
+  (sans le `docker-entrypoint.sh` de l'image, qui passe par un shell). Ce programme est
+  **`cloudflared`** (tunnel de maintenance, `src/tunnel.ts`), lancé pendant une intervention
+  seulement, sous **son propre profil enfant** (`cx -> cloudflared`) : réseau et certificats, `/data`
+  refusé (la clé du hub y vit). Le profil enfant est indenté, car le Supervisor ne renomme que la
+  ligne `profile` en début de ligne. Vérifié sur la VM le 2026-12-01, en `complain` puis en enforce :
+  aucun accès hors règles. Binaire officiel à version et SHA-256 épinglées dans le `Dockerfile`
+  (étape dédiée, la construction échoue si l'empreinte diffère) ; jeton passé par `TUNNEL_TOKEN`,
+  jamais en argument. Toute fonction qui touche un nouveau
   fichier, lance un programme ou ouvre un autre type de connexion se teste d'abord sur la VM avec
   `complain` dans les flags du profil, en lisant les lignes `apparmor="ALLOWED"` du journal `audit`
   de l'hôte (`ha host logs -t audit`), puis sans.
