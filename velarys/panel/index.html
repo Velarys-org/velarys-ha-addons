@@ -145,6 +145,15 @@
         <div class="detail-head">
           <h1 class="title" id="thread-title"></h1>
           <p class="thread-meta" id="thread-meta"></p>
+          <!-- Fil vivant : relu toutes les 5 s, un anneau montre l'attente, l'icône tourne pendant la lecture. -->
+          <button type="button" class="live" id="live" data-state="wait" aria-live="off">
+            <svg viewBox="0 0 20 20" aria-hidden="true">
+              <circle class="live-track" cx="10" cy="10" r="8" />
+              <circle class="live-ring" cx="10" cy="10" r="8" />
+              <path class="live-spin" d="M10 2a8 8 0 0 1 8 8" />
+            </svg>
+            <span id="live-text"></span>
+          </button>
         </div>
         <ol class="thread" id="thread"></ol>
         <form id="reply-form" class="reply" novalidate>

@@ -17,7 +17,7 @@ import type { Relay } from './relay.js';
  */
 export const DURATIONS_SEC = [3600, 4 * 3600, 24 * 3600] as const;
 const HISTORY_MAX = 10;
-const DONE_POLL_MS = 30_000;
+const DONE_POLL_MS = 10_000;
 /** Longueur maximale de la note du client, comme un message de demande. */
 export const NOTE_MAX_CHARS = 2000;
 const RETRY_DISABLE_MS = 60_000;
@@ -115,7 +115,7 @@ export interface InterventionDeps {
   onTicket?(ticketId: string, text: string, createdAt: string): Promise<void>;
   /**
    * Velarys a-t-il signalé la fin dans le fil (message type `intervention_done`) ? Interrogé toutes
-   * les 30 s pendant la session ; vrai = le hub ferme lui-même.
+   * les 10 s pendant la session ; vrai = le hub ferme lui-même.
    */
   velarysDone?(session: SessionRecord): Promise<boolean>;
   /** Remettre la fin au central ; une erreur la garde pour un renvoi au battement suivant. */

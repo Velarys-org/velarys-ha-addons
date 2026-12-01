@@ -99,6 +99,9 @@ const T = {
     velarys: 'Velarys',
     unverified: 'Un message n’a pas pu être vérifié : il n’est pas affiché.',
     replyLabel: 'Ajouter un message',
+    liveWait: (n) => `Mise à jour dans ${n}${NB}s`,
+    liveBusy: 'Mise à jour…',
+    liveTitle: 'Mettre à jour maintenant',
     closedNote: 'Cette demande est terminée. Pour autre chose, faites une nouvelle demande.',
     templates: {
       received: 'Bien reçu. Nous revenons vers vous.',
@@ -216,6 +219,9 @@ const T = {
     velarys: 'Velarys',
     unverified: 'A message could not be verified and is not shown.',
     replyLabel: 'Add a message',
+    liveWait: (n) => `Updating in ${n}s`,
+    liveBusy: 'Updating…',
+    liveTitle: 'Update now',
     closedNote: 'This request is closed. For anything else, please send a new request.',
     templates: {
       received: 'Received. We will get back to you.',
@@ -577,6 +583,71 @@ function renderThread() {
   renderList();
 }
 
+// --- Fil vivant : une demande ouverte se relit toutes les 5 s ----------------------------------
+// Un anneau se vide pendant l'attente, l'icône tourne pendant la lecture ; un clic relit tout de suite.
+// Onglet masqué : on attend son retour plutôt que d'interroger pour rien.
+
+const LIVE_MS = 5000;
+let liveTimer = null;
+let liveTick = null;
+let liveNext = 0;
+
+function setLive(state) {
+  const el = $('live');
+  el.dataset.state = state;
+  if (state === 'wait') {
+    // Relance l'animation de l'anneau depuis le début.
+    el.classList.remove('run');
+    void el.offsetWidth;
+    el.classList.add('run');
+  }
+  updateLiveText();
+}
+
+function updateLiveText() {
+  const busy = $('live').dataset.state === 'busy';
+  $('live-text').textContent = busy ? t.liveBusy : t.liveWait(Math.max(1, Math.ceil((liveNext - Date.now()) / 1000)));
+}
+
+async function liveRefresh() {
+  clearTimeout(liveTimer);
+  if (!openTicketId) return;
+  if (document.hidden) {
+    liveTimer = setTimeout(liveRefresh, 1000);
+    return;
+  }
+  setLive('busy');
+  const started = Date.now();
+  await refresh();
+  // L'icône tourne au moins un instant : une lecture trop rapide resterait invisible.
+  await new Promise((r) => setTimeout(r, Math.max(0, 400 - (Date.now() - started))));
+  scheduleLive();
+}
+
+function scheduleLive() {
+  clearTimeout(liveTimer);
+  if (!openTicketId) return;
+  liveNext = Date.now() + LIVE_MS;
+  setLive('wait');
+  liveTimer = setTimeout(liveRefresh, LIVE_MS);
+}
+
+function startLive() {
+  clearInterval(liveTick);
+  liveTick = setInterval(updateLiveText, 1000);
+  scheduleLive();
+}
+
+function stopLive() {
+  clearTimeout(liveTimer);
+  clearInterval(liveTick);
+}
+
+$('live').title = t.liveTitle;
+$('live').addEventListener('click', () => {
+  if ($('live').dataset.state !== 'busy') liveRefresh();
+});
+
 // --- Vues : l'accueil, ou une demande (#/demande/<id>), sans fenêtre ---------------------------
 
 function route() {
@@ -589,8 +660,15 @@ function route() {
   openTicketId = id;
   $('view-home').hidden = Boolean(id);
   $('view-detail').hidden = !id;
-  if (id) renderThread();
-  else renderList();
+  if (id) {
+    renderThread();
+    startLive();
+    // Fil pas encore connu ici (intervention tout juste ouverte) : le relire sans attendre.
+    if (!tickets.some((x) => x.id === id)) liveRefresh();
+  } else {
+    stopLive();
+    renderList();
+  }
   window.scrollTo(0, 0);
 }
 
