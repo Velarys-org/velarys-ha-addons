@@ -36,7 +36,8 @@ répond plus.
 
 Rien sur la vie du logement : ni présence, ni caméras, ni serrures, ni calendriers, ni historique
 des capteurs, ni journaux. Le seul texte qui part est celui que vous écrivez vous-même dans le
-panneau Velarys (ci-dessous). Ni le nom de vos appareils, de vos pièces ou de vos intégrations, ni
+panneau Velarys (ci-dessous) ; pendant une intervention que vous avez autorisée, s'y ajoute le
+relevé de ce qu'a fait le compte de Velarys. Ni le nom de vos appareils, de vos pièces ou de vos intégrations, ni
 l'emplacement de vos sauvegardes. Velarys ne garde ni ne lit vos sauvegardes : seule leur date lui
 parvient. Le contenu exact d'un battement est fixé par un contrat versionné, et le
 central refuse tout champ qui n'y figure pas.
@@ -47,7 +48,8 @@ L'add-on ajoute un panneau **Velarys** dans la barre latérale de Home Assistant
 administrateurs. On y trouve deux actions :
 
 - **Signaler un problème** : quelque chose ne marche plus comme d'habitude ;
-- **Demander une intervention** : bientôt disponible.
+- **Demander une intervention** : autoriser Velarys à intervenir sur votre installation, pour une
+  durée limitée (voir plus bas).
 
 Le panneau donne aussi les liens vers la lettre d'information de Velarys et ses réseaux sociaux ;
 ils s'ouvrent dans un nouvel onglet, et rien n'est chargé depuis ces sites tant qu'on ne clique pas.
@@ -65,6 +67,39 @@ votre panneau.
 
 **Ce panneau n'est pas un canal d'urgence** et n'est pas surveillé en permanence. Fuite d'eau,
 intrusion, panne de chauffage en hiver : appelez directement votre artisan ou les secours.
+
+## Intervention à distance
+
+Quand un problème ne se règle pas par message, vous pouvez autoriser Velarys à intervenir sur votre
+Home Assistant, pour une durée que vous choisissez. Rien ne s'ouvre sans votre accord.
+
+Dans le panneau Velarys, cliquez sur **Demander une intervention**, choisissez la durée (1 heure,
+4 heures ou 24 heures, sans prolongation automatique) et, si vous le souhaitez, décrivez ce que
+Velarys doit faire. Ce message ouvre le fil de l'intervention dans « Vos demandes », où vous
+échangez ensuite avec Velarys.
+
+L'add-on fait d'abord une sauvegarde de Home Assistant, qui sert de point de retour. Il active
+ensuite le compte « Velarys maintenance » (`velarys-maintenance`) : un administrateur qui ne peut se
+connecter que depuis la machine elle-même, avec un mot de passe neuf à chaque intervention. À la
+fin, le compte est désactivé et ses connexions sont coupées.
+
+Pendant l'intervention, le panneau affiche l'heure de fin et le prénom de la personne de Velarys
+connectée. L'accès se ferme à l'heure choisie, dès que vous cliquez sur **Terminer maintenant**,
+quand Velarys indique dans le fil que l'intervention est finie, ou si l'add-on redémarre. Chaque
+intervention est inscrite dans le journal de Home Assistant et dans le panneau, avec les pages et
+les sections que Velarys a consultées.
+
+La connexion passe par un tunnel Cloudflare réservé à votre installation, ouvert seulement pendant
+l'intervention. Elle est chiffrée jusqu'à votre machine : Cloudflare transporte un flux qu'il ne
+peut pas lire. Pour y entrer, il faut s'identifier auprès de Cloudflare avec une double
+authentification, puis présenter une clé que Velarys a autorisée pour votre installation ; la
+machine vérifie elle-même cette clé et la signature de Velarys.
+
+Pour chaque intervention, Velarys garde la preuve de votre accord : l'heure, la durée, et une
+empreinte du compte Home Assistant qui l'a donné, sans son nom. Il reçoit aussi le mot de passe du
+compte de maintenance, chiffré pour lui seul et inutilisable une fois l'intervention finie, puis le
+relevé de ce qu'a fait ce compte. La demande d'intervention n'apparaît dans le panneau qu'une fois
+que Velarys a préparé l'accès de votre installation.
 
 ## Installation
 
@@ -112,6 +147,9 @@ désinstaller l'add-on.
 
 L'add-on n'ouvre aucun port sur la machine ni sur votre box. Le panneau Velarys passe par
 l'accès intégré de Home Assistant (« ingress ») : il n'est joignable que depuis Home Assistant,
-après connexion. Vers l'extérieur, l'add-on émet seulement des requêtes HTTPS sortantes vers
-`hub.velarys.fr`, signées par la clé de l'installation. Un profil AppArmor le limite en plus à ses
-propres fichiers et à ces connexions : même détourné, il ne pourrait lancer aucun autre programme.
+après connexion. Vers l'extérieur, l'add-on émet des requêtes HTTPS sortantes vers
+`hub.velarys.fr`, signées par la clé de l'installation. Pendant une intervention seulement, il lance
+aussi le connecteur de Cloudflare (`cloudflared`), qui se connecte lui aussi en sortie : aucun port
+ne s'ouvre. Un profil AppArmor limite l'add-on à ses propres fichiers et à ces connexions. Le
+connecteur est le seul autre programme qu'il peut lancer, et il tourne dans un profil plus restreint
+encore, sans accès aux données de l'add-on.

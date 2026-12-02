@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.4.0-beta.1
+
+- Intervention à distance : depuis le panneau Velarys, vous autorisez Velarys à intervenir sur votre
+  Home Assistant pour 1 heure, 4 heures ou 24 heures, en décrivant si vous le souhaitez ce qu'il
+  doit faire. L'add-on fait d'abord une sauvegarde, puis active un compte de maintenance réservé à
+  la machine, avec un mot de passe neuf à chaque fois, désactivé à la fin.
+- La connexion passe par un tunnel Cloudflare réservé à votre installation, ouvert seulement pendant
+  l'intervention et chiffré jusqu'à la machine. Seules les personnes que Velarys a autorisées pour
+  votre installation peuvent y entrer, et la machine le vérifie elle-même.
+- Le panneau montre qui est connecté et jusqu'à quand. Vous pouvez arrêter à tout moment ; Velarys
+  vous prévient dans le fil quand il a fini, et l'accès se coupe.
+- Chaque intervention reste inscrite dans le journal de Home Assistant et dans le panneau, avec les
+  pages et les sections que Velarys a consultées.
+- Le fil d'une demande se met à jour toutes les cinq secondes pendant que vous le lisez.
+
 ## 0.3.0
 
 - Panneau Velarys dans la barre latérale de Home Assistant, réservé aux administrateurs : vous
