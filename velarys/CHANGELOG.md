@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.4.0-beta.2
+
+- Tant que l'installation n'est pas reliée à Velarys, le panneau dit quoi faire : coller la clé
+  d'activation dans la configuration, enregistrer, redémarrer. Un lien permet de contacter Velarys
+  si la clé n'est pas arrivée. Les actions restent grisées jusque-là.
+- L'option de configuration s'appelle désormais « Clé d'activation ». L'option « Intervalle de
+  battement » disparaît : c'est Velarys qui règle ce rythme.
+- Une intervention est une demande comme les autres : elle apparaît dans la même liste, avec sa
+  durée et le prénom de la personne qui s'est connectée. En l'ouvrant, vous voyez quand vous
+  l'avez autorisée, qui est intervenu et comment elle s'est terminée, avec, entre les messages,
+  les pages et les sections que Velarys a consultées. « Tout voir » ajoute les actions faites.
+- La carte « Intervention terminée » se ferme d'une croix, et « Voir le détail » ouvre la demande.
+- Les demandes terminées et archivées sont regroupées dans un bloc à part, sous les demandes en
+  cours.
+
 ## 0.4.0-beta.1
 
 - Intervention à distance : depuis le panneau Velarys, vous autorisez Velarys à intervenir sur votre

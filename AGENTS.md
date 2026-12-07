@@ -53,10 +53,14 @@ ici : ce dépôt ne porte ni chemin local, ni infrastructure, ni donnée client.
 - **Avertissement « urgence »** : dans la fenêtre de création (là où le client décide d'écrire) et
   au bas de la vue d'une demande ; pas sur l'accueil, où il doublonnait (choix d'Arnaud).
 - **Panneau pour des personnes peu techniques** : deux grandes actions en haut (problème, et
-  intervention, fermée tant que le tunnel du hub n'est pas prêt), la liste des
-  demandes en **carnet** (un seul objet à lignes séparées par un filet, pas de cartes : un carré
+  intervention, fermée tant que le tunnel du hub n'est pas prêt). **Hub pas encore relié ou
+  révoqué** (`GET api/state`, lu comme `tickets.enrollment()`) : les deux actions grisées, la liste
+  masquée, et un encadré dans la zone centrale dit quoi faire (coller la clé d'activation,
+  enregistrer, redémarrer) avec un lien de contact vers le site (décision d'Arnaud, 07/12/2026).
+  Puis **une seule liste** de demandes en **carnet** (un seul objet à lignes séparées par un filet, pas de cartes : un carré
   d'état à la signature de la marque, l'état en mot coloré, la menthe réservée au point « Nouvelle
-  réponse » ; ouvertes en haut, terminées repliées dans le pied du carnet ; pas de pagination, les
+  réponse » ; les ouvertes dans une boîte, les terminées et archivées repliées dans une **seconde
+  boîte** détachée par un espace (07/12/2026, elles semblaient soudées) ; pas de pagination, les
   50 plus récentes du contrat suffisent au rythme d'un client), puis un filet et le bloc lettre + réseaux
   (« La lettre de Velarys » avec son bouton, action principale ; « Nous suivre » en simples liens
   dessous) sur fond neutre sans teinte (le vert a été refusé), motif ribbon de la marque en filigrane (même tuile que `--vproof-v` du
@@ -85,8 +89,12 @@ ici : ce dépôt ne porte ni chemin local, ni infrastructure, ni donnée client.
   hub, mot de passe scellé), la session est annulée. La fin lui est remise, et renvoyée au battement
   suivant si elle n'est pas passée. Le jeton du tunnel reçu en réponse ne vit qu'en mémoire.
   La note facultative du client (« Que doit faire Velarys ? ») devient le premier message d'une
-  demande de type `intervention` créée par le central : le fil de la session, dans « Vos demandes »,
-  relié depuis la carte de session. **Seule exception à « rien de libre, aucune commande »** : le
+  demande de type `intervention` créée par le central : le fil de la session, dans « Vos demandes ».
+  **Une intervention est une demande comme une autre** (07/12/2026) : plus de section « Vos
+  interventions » ; la ligne porte la durée réelle et qui s'est connecté, la vue de la demande
+  ouvre sur les faits de la session (retrouvée par `ticketId` dans les 10 sessions de l'historique ;
+  au-delà, le fil seul) et intercale le relevé entre les messages. La carte « Intervention
+  terminée » se masque d'une croix (id de session dans `localStorage`) et mène à la demande. **Seule exception à « rien de libre, aucune commande »** : le
   message type `intervention_done` de ce fil fait fermer la session par l'agent (relevé toutes les
   10 s pendant la session, raison `velarys`) ; il ne peut que retirer un accès.
   **Relevé d'activité** (`src/activity.ts`) : le relais lit une **copie** du flux en clair (rien
@@ -95,17 +103,22 @@ ici : ce dépôt ne porte ni chemin local, ni infrastructure, ni donnée client.
   masqué par défaut. HA est une application d'une seule page : une navigation n'envoie rien au
   serveur, d'où des sections déduites plutôt que des URL. Jamais relevés : le message `auth` du
   WebSocket, les paramètres d'URL, une valeur saisie (seuls quelques champs d'identifiants sont
-  repris). Gardé sur disque pendant la session, joint scellé à la fin. **Le client n'en voit que
-  les pages et sections** (`CLIENT_KINDS`, tri fait sur l'agent), sous chaque session close
-  (« Ce que Velarys a consulté ») : requêtes et commandes brutes inquiétaient plus qu'elles ne
-  rassuraient (décision d'Arnaud, 01/12/2026). Le relevé complet ne va qu'au central.
+  repris). Gardé sur disque pendant la session, joint scellé à la fin. **Le client voit pages,
+  sections et actions** (`CLIENT_KINDS`), mais **pages et sections seules par défaut**
+  (`CLIENT_DEFAULT_KINDS`, ce que compte aussi le résumé) ; « Tout voir » ajoute les actions
+  (décision d'Arnaud du 07/12/2026, qui assouplit celle du 01/12 : requêtes et commandes brutes
+  inquiétaient plus qu'elles ne rassuraient, elles restent réservées au central). Le relevé complet
+  ne va qu'au central.
   **Intervenants autorisés** (décision d'Arnaud, 01/12/2026) : le relais exige un certificat client
   (TLS mutuel) et n'accepte que les clés de la liste du hub, **signée par une passkey de gérant**
   (`manager` dans `PINNED_REPLY_KEYS`) et vérifiée ici (`intervention-central.ts`, `technicians`) :
   ce hub, pas plus ancienne que la liste appliquée. Un central compromis ne peut ni ajouter quelqu'un
   ni rejouer une ancienne liste. Sans liste non vide, l'intervention n'est pas offerte. Une nouvelle
   liste coupe aussitôt les connexions d'un intervenant retiré. Le client voit le prénom de qui est
-  connecté (« Julien, de Velarys ») ; le relevé note qui a fait quoi. Le fil d'une demande se relit toutes les 5 s.
+  connecté (« Julien, de Velarys ») ; le relevé note qui a fait quoi. Depuis le contrat 0.7.0, le
+  battement remonte aussi les **identifiants** des intervenants connectés (`connectedTechnicians`,
+  et `connectedTechnicianIds` à la fermeture) : le central en tire « connecté maintenant » et la
+  date de dernière utilisation de chaque poste. Le fil d'une demande se relit toutes les 5 s.
 - **`velarys/apparmor.txt` confine l'agent** (note de sécurité 8/8) : lecture de `/app`, écriture dans
   `/data` seulement, un seul programme lancé hors Node, d'où l'`ENTRYPOINT` direct du `Dockerfile`
   (sans le `docker-entrypoint.sh` de l'image, qui passe par un shell). Ce programme est
