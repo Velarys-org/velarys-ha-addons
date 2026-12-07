@@ -32,8 +32,9 @@ export interface TunnelOptions {
 
 /** Lignes de journal de cloudflared qui disent l'état des connexions vers Cloudflare. */
 export function connectionDelta(line: string): number {
-  if (/Registered tunnel connection/i.test(line)) return 1;
+  // Les départs d'abord : « Unregistered tunnel connection » contient « registered tunnel connection ».
   if (/(Unregistered tunnel connection|Connection terminated|Serve tunnel error|Retrying connection)/i.test(line)) return -1;
+  if (/Registered tunnel connection/i.test(line)) return 1;
   return 0;
 }
 
@@ -67,7 +68,9 @@ export function startTunnel(token: string, options: TunnelOptions = {}): Tunnel 
       if (!stream) continue;
       createInterface({ input: stream }).on('line', (line) => {
         const delta = connectionDelta(line);
-        if (delta) {
+        // À l'arrêt, cloudflared désinscrit ses connexions une à une : sans ce garde, le journal
+        // annonçait « starting » juste avant « stopped ».
+        if (delta && !stopped) {
           connections = Math.max(0, connections + delta);
           if (connections > 0) {
             failures = 0;

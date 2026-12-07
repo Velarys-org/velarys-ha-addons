@@ -33,6 +33,7 @@ describe('connecteur du tunnel', () => {
   it('lit l’état des connexions dans le journal de cloudflared', () => {
     expect(connectionDelta('INF Registered tunnel connection connIndex=0 connection=abc location=cdg01 protocol=quic')).toBe(1);
     expect(connectionDelta('WRN Connection terminated error="..." connIndex=0')).toBe(-1);
+    expect(connectionDelta('INF Unregistered tunnel connection connIndex=0 event=0')).toBe(-1);
     expect(connectionDelta('INF Starting tunnel tunnelID=123')).toBe(0);
   });
 
@@ -65,5 +66,23 @@ describe('connecteur du tunnel', () => {
     await new Promise((r) => setTimeout(r, 30));
     expect(launches).toHaveLength(2);
     expect(states).toEqual(['connected', 'down', 'starting', 'stopped']);
+  });
+
+  it('à l’arrêt, les connexions désinscrites ne font pas repasser par « starting »', async () => {
+    const { impl, launches } = fakeSpawn();
+    const states: TunnelState[] = [];
+    const tunnel = startTunnel('t', { spawnImpl: impl, onState: (s) => states.push(s) });
+    launches[0]!.child.stderr.write('INF Registered tunnel connection connIndex=0\n');
+    await tick();
+    // Le vrai cloudflared, sur SIGTERM, désinscrit ses connexions avant de sortir.
+    const child = launches[0]!.child;
+    child.kill = (signal = 'SIGTERM') => {
+      child.killed.push(signal);
+      child.stderr.write('INF Unregistered tunnel connection connIndex=0\n');
+      setTimeout(() => child.emit('exit', null, signal), 10);
+      return true;
+    };
+    await tunnel.stop();
+    expect(states).toEqual(['connected', 'stopped']);
   });
 });
