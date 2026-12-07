@@ -1,4 +1,5 @@
 import { createHash, randomUUID, X509Certificate } from 'node:crypto';
+import Value from 'typebox/value';
 import {
   generateHubKeyPair,
   generateSealKeyPair,
@@ -8,7 +9,7 @@ import {
   openSealedText,
   publicKeyFromJwk,
   verifyInterventionStatement,
-  type InterventionCloseRequest,
+  InterventionCloseRequest,
   type InterventionOpenRequest,
 } from '@velarys/hub-api';
 import { centralReporter } from '../src/intervention-central.js';
@@ -270,6 +271,7 @@ function fakeRelay() {
     started: 0,
     stopped: 0,
     open: 0,
+    connectedIds: [] as string[],
     connect: null as null | ((peer?: { id: string; name: string } | null) => void),
     authorize: null as null | ((spki: string) => { id: string; name: string } | null),
     rechecks: 0,
@@ -287,7 +289,7 @@ function fakeRelay() {
       state.certSha256 = cert.sha256;
       return {
         port: 8443,
-        stats: () => ({ open: state.open, firstConnectedAt: null, connected: [] }),
+        stats: () => ({ open: state.open, firstConnectedAt: null, connected: [], connectedIds: state.connectedIds }),
         recheck: () => void (state.rechecks += 1),
         stop: async () => {
           state.stopped += 1;
@@ -535,7 +537,10 @@ describe('disponibilité et fins à renvoyer', () => {
     await s.service.open(HOUR, { id: null, name: null });
     await s.service.settled();
     s.relay.state.open = 1;
-    expect(s.service.heartbeatState()).toEqual({ active: true, until: '2026-12-01T10:00:00.000Z', connected: true, techniciansIssuedAt: null });
+    expect(s.service.heartbeatState()).toEqual({ active: true, until: '2026-12-01T10:00:00.000Z', connected: true, techniciansIssuedAt: null, connectedTechnicians: [] });
+    // Contrat 0.7.0 : qui est connecté, par identifiant de la liste signée seulement.
+    s.relay.state.connectedIds = ['11111111-1111-4111-8111-111111111111'];
+    expect(s.service.heartbeatState().connectedTechnicians).toEqual(['11111111-1111-4111-8111-111111111111']);
   });
 
   it('une fin non remise est gardée puis renvoyée', async () => {
@@ -620,9 +625,19 @@ describe('remise au central', () => {
     expect(JSON.stringify(open)).not.toContain('volet');
 
     const activity = [{ at: '2026-12-01T09:10:00.000Z', kind: 'action' as const, label: 'Service cover.open_cover', detail: 'cover.salon' }];
-    await reporter.closed({ ...session, closedAt: '2026-12-01T09:30:00.000Z', closeReason: 'customer', firstConnectedAt: '2026-12-01T09:05:00.000Z', activity });
+    const julienId = '11111111-1111-4111-8111-111111111111';
+    await reporter.closed({
+      ...session,
+      closedAt: '2026-12-01T09:30:00.000Z',
+      closeReason: 'customer',
+      firstConnectedAt: '2026-12-01T09:05:00.000Z',
+      activity,
+      connectedBy: ['Julien'],
+      connectedTechnicianIds: [julienId],
+    });
     const close = sent[1]!.body as InterventionCloseRequest;
-    expect(close).toMatchObject({ sessionId: session.id, reason: 'customer', firstConnectedAt: '2026-12-01T09:05:00.000Z' });
+    expect(close).toMatchObject({ sessionId: session.id, reason: 'customer', firstConnectedAt: '2026-12-01T09:05:00.000Z', connectedTechnicianIds: [julienId] });
+    expect(Value.Check(InterventionCloseRequest, close)).toBe(true);
     expect(JSON.stringify(close)).not.toContain('cover.salon');
     expect(JSON.parse(await openSealedText(seal.privateKey, close.sealedActivity!, hubId, interventionActivityKind(session.id)))).toEqual(activity);
   });
@@ -703,7 +718,7 @@ describe('relevé d’activité de la session', () => {
       ha: { ...createHaActions(async () => ha.ws(), { pollMs: 1 }), notify: async () => undefined, logbook: async () => undefined },
       startRelay: async (_cert, hooks) => {
         tap = () => hooks.tap(null);
-        return { port: 8443, stats: () => ({ open: 0, firstConnectedAt: null, connected: [] }), recheck: () => undefined, stop: async () => undefined };
+        return { port: 8443, stats: () => ({ open: 0, firstConnectedAt: null, connected: [], connectedIds: [] }), recheck: () => undefined, stop: async () => undefined };
       },
       loadStore: async () => structuredClone(store),
       saveStore: async (s) => {
@@ -774,7 +789,24 @@ describe('intervenants pendant la session', () => {
     expect(s.notes.at(-1)).toMatch(/^Julien, de Velarys, est connecté depuis \d\d:\d\d\./);
     expect(s.logbook.at(-1)).toBe('Julien, de Velarys, s’est connecté');
     const status = await s.service.status();
-    expect(status.session).toMatchObject({ connectedBy: ['Julien'] });
+    expect(status.session).toMatchObject({ connectedBy: ['Julien'], connectedTechnicianIds: [TECHS.technicians[0]!.id] });
     expect(s.service.heartbeatState().techniciansIssuedAt).toBe(TECHS.issuedAt);
+  });
+
+  it('un second intervenant au même prénom est noté par son identifiant, sans prévenir deux fois le client', async () => {
+    const s = setupService();
+    await s.service.open(HOUR, { id: null, name: null });
+    await s.service.settled();
+    s.relay.state.connect!({ id: '11111111-1111-4111-8111-111111111111', name: 'Julien' });
+    await new Promise((r) => setTimeout(r, 10));
+    const notes = s.notes.length;
+    s.relay.state.connect!({ id: '22222222-2222-4222-8222-222222222222', name: 'Julien' });
+    await new Promise((r) => setTimeout(r, 10));
+    expect(s.notes.length).toBe(notes);
+    const status = await s.service.status();
+    expect(status.session).toMatchObject({
+      connectedBy: ['Julien'],
+      connectedTechnicianIds: ['11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222'],
+    });
   });
 });

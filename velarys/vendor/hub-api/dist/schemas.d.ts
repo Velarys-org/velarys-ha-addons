@@ -190,6 +190,11 @@ export declare const HeartbeatV1: Type.TObject<{
         connected: Type.TBoolean;
         /** Date de la liste d'intervenants que le hub applique ; `null` = aucune. */
         techniciansIssuedAt: Type.TOptional<Type.TUnion<[Type.TString, Type.TNull]>>;
+        /**
+         * Intervenants connectés en ce moment au relais (contrat 0.7.0), par leur identifiant dans la
+         * liste signée. Facultatif : absent = agent antérieur.
+         */
+        connectedTechnicians: Type.TOptional<Type.TArray<Type.TString>>;
     }>>;
 }>;
 export type HeartbeatV1 = Type.Static<typeof HeartbeatV1>;
@@ -490,6 +495,8 @@ export declare const InterventionCloseRequest: Type.TObject<{
     firstConnectedAt: Type.TUnion<[Type.TString, Type.TNull]>;
     /** Prénoms des intervenants qui se sont connectés pendant la session. */
     connectedBy: Type.TOptional<Type.TArray<Type.TString>>;
+    /** Identifiants des mêmes intervenants dans la liste signée (contrat 0.7.0). */
+    connectedTechnicianIds: Type.TOptional<Type.TArray<Type.TString>>;
     /** Relevé de la session (`InterventionActivity` en JSON), scellé pour le central. */
     sealedActivity: Type.TOptional<Type.TObject<{
         kid: Type.TString;

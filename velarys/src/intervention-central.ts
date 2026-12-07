@@ -132,6 +132,7 @@ export function centralReporter(deps: CentralReporterDeps) {
         reason: session.closeReason ?? 'restart',
         firstConnectedAt: session.firstConnectedAt,
         ...(session.connectedBy?.length ? { connectedBy: session.connectedBy } : {}),
+        ...(session.connectedTechnicianIds?.length ? { connectedTechnicianIds: session.connectedTechnicianIds } : {}),
         ...(sealedActivity ? { sealedActivity } : {}),
       };
       const res = await post<InterventionCloseResponse>(deps.centralUrl, HUB_PATHS.interventionClose, body, {

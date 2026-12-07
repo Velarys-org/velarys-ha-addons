@@ -60,6 +60,8 @@ export interface SessionRecord {
   activity?: ActivityEvent[];
   /** Prénoms des intervenants qui se sont connectés (TLS mutuel du relais). */
   connectedBy?: string[];
+  /** Les mêmes, par identifiant dans la liste signée : le central date ainsi leur dernière utilisation. */
+  connectedTechnicianIds?: string[];
 }
 
 /** Ce que le panneau reçoit d'une session : sans le relevé, demandé à part, mais avec son compte (pages et sections). */
@@ -284,13 +286,22 @@ export class InterventionService {
   }
 
   /** Ce que le battement dit de l'intervention : état technique, sans qui ni quoi. */
-  heartbeatState(): { active: boolean; until: string | null; connected: boolean; techniciansIssuedAt: string | null } {
+  heartbeatState(): {
+    active: boolean;
+    until: string | null;
+    connected: boolean;
+    techniciansIssuedAt: string | null;
+    connectedTechnicians?: string[];
+  } {
     const session = this.phase === 'active' ? this.store?.active : null;
+    const stats = this.relay?.stats();
     return {
       active: Boolean(session),
       until: session?.expiresAt ?? null,
-      connected: (this.relay?.stats().open ?? 0) > 0,
+      connected: (stats?.open ?? 0) > 0,
       techniciansIssuedAt: this.techniciansIssuedAt(),
+      // Qui est connecté, par identifiant de la liste signée (contrat 0.7.0) : jamais de prénom ici.
+      ...(session ? { connectedTechnicians: stats?.connectedIds ?? [] } : {}),
     };
   }
 
@@ -521,12 +532,17 @@ export class InterventionService {
     if (!session) return;
     const name = peer?.name ?? null;
     const known = session.connectedBy ?? [];
+    const knownIds = session.connectedTechnicianIds ?? [];
     const firstOfSession = !session.firstConnectedAt;
-    if (!firstOfSession && (!name || known.includes(name))) return;
+    if (!firstOfSession && (!peer || knownIds.includes(peer.id))) return;
+    // Le client est prévenu à la première connexion et à chaque nouveau prénom, pas deux fois pour un même prénom.
+    const announce = firstOfSession || (name !== null && !known.includes(name));
     const now = this.now().toISOString();
     session.firstConnectedAt ??= now;
     if (name && !known.includes(name)) session.connectedBy = [...known, name];
+    if (peer && !knownIds.includes(peer.id)) session.connectedTechnicianIds = [...knownIds, peer.id];
     await this.save();
+    if (!announce) return;
     log.info('Intervention : intervenant connecté', { session: session.id, name });
     const { m, time } = await this.texts();
     await this.tell(m.logConnected(name), m.connected(name, time(now), time(session.expiresAt)));

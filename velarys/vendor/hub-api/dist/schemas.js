@@ -151,6 +151,11 @@ export const HeartbeatV1 = Type.Object({
         connected: Type.Boolean(),
         /** Date de la liste d'intervenants que le hub applique ; `null` = aucune. */
         techniciansIssuedAt: Type.Optional(Type.Union([Type.String({ format: 'date-time' }), Type.Null()])),
+        /**
+         * Intervenants connectés en ce moment au relais (contrat 0.7.0), par leur identifiant dans la
+         * liste signée. Facultatif : absent = agent antérieur.
+         */
+        connectedTechnicians: Type.Optional(Type.Array(Type.String({ format: 'uuid' }), { maxItems: 20 })),
     }, { additionalProperties: false })),
 }, { additionalProperties: false });
 export const HeartbeatResponse = Type.Object({
@@ -320,6 +325,8 @@ export const InterventionCloseRequest = Type.Object({
     firstConnectedAt: Type.Union([Type.String({ format: 'date-time' }), Type.Null()]),
     /** Prénoms des intervenants qui se sont connectés pendant la session. */
     connectedBy: Type.Optional(Type.Array(Type.String({ maxLength: 40 }), { maxItems: 20 })),
+    /** Identifiants des mêmes intervenants dans la liste signée (contrat 0.7.0). */
+    connectedTechnicianIds: Type.Optional(Type.Array(Type.String({ format: 'uuid' }), { maxItems: 20 })),
     /** Relevé de la session (`InterventionActivity` en JSON), scellé pour le central. */
     sealedActivity: Type.Optional(Type.Object({ kid: B64u(16, 16), enc: B64u(43, 43), ct: B64u(22, 1_000_000) }, strict)),
 }, strict);

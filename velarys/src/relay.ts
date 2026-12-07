@@ -20,6 +20,8 @@ export interface RelayStats {
   firstConnectedAt: string | null;
   /** Prénoms des intervenants connectés en ce moment. */
   connected: string[];
+  /** Les mêmes, par identifiant dans la liste signée (contrat 0.7.0). */
+  connectedIds: string[];
 }
 
 /** Intervenant reconnu à la clé de son poste (liste signée par le gérant). */
@@ -148,6 +150,7 @@ export async function startRelay(options: RelayOptions): Promise<Relay> {
       open,
       firstConnectedAt,
       connected: [...new Set([...clients.values()].map((c) => c.peer?.name).filter((n): n is string => Boolean(n)))],
+      connectedIds: [...new Set([...clients.values()].map((c) => c.peer?.id).filter((n): n is string => Boolean(n)))],
     }),
     recheck: () => {
       if (!options.authorize) return;
