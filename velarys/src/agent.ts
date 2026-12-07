@@ -1,6 +1,7 @@
 import {
   ENROLL_KEY_ID,
   generateHubKeyPair,
+  HEARTBEAT_INTERVAL_DEFAULT_SEC,
   HEARTBEAT_INTERVAL_MAX_SEC,
   HEARTBEAT_INTERVAL_MIN_SEC,
   HEARTBEAT_SCHEMA_V1,
@@ -186,13 +187,14 @@ export async function run(deps: AgentDeps): Promise<never> {
       }
       if (outcome.kind === 'fatal') return idle(deps, 'Enrôlement impossible avec ce code : saisir un nouveau code, puis redémarrer');
       failures += 1;
-      await deps.sleep(retryDelaySec(failures, deps.options.heartbeat_interval) * 1000);
+      await deps.sleep(retryDelaySec(failures, HEARTBEAT_INTERVAL_DEFAULT_SEC) * 1000);
     }
   } else if (code) {
     log.info('Hub déjà enrôlé : le code saisi est ignoré', { hubId: identity.hubId });
   }
 
-  let intervalSec = clampInterval(deps.options.heartbeat_interval);
+  // Le rythme vient du central, qui l'impose dans chaque réponse ; le défaut du contrat ne sert qu'au premier battement.
+  let intervalSec = HEARTBEAT_INTERVAL_DEFAULT_SEC;
   let failures = 0;
   log.info('Battement de cœur démarré', { hubId: identity.hubId, intervalSec });
   for (;;) {

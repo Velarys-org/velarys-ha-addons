@@ -52,8 +52,8 @@ le serveur Velarys refuse tout message qui en sortirait.
 - Chaque message est signé par une clé créée sur votre box. Elle ne quitte jamais le logement et
   n'est pas copiée dans les sauvegardes : une sauvegarde volée ou restaurée ailleurs ne permet pas
   de se faire passer pour votre installation.
-- Le code d'enrôlement ne sert qu'une fois, expire après quelques heures et disparaît de la
-  configuration dès qu'il a servi.
+- La clé d'activation ne sert qu'une fois, expire après quelques heures et disparaît de la
+  configuration dès qu'elle a servi.
 - L'add-on est confiné à ses propres fichiers et ne peut lancer aucun autre programme. Home
   Assistant lui attribue la note de sécurité maximale, 8 sur 8.
 - Le code est public, sous licence MIT :
@@ -61,8 +61,8 @@ le serveur Velarys refuse tout message qui en sortirait.
 
 ## Installation
 
-Il vous faut Home Assistant OS et le code d'enrôlement personnel que Velarys vous a transmis. Pas
-encore de code ? Demandez-le à [contact@velarys.fr](mailto:contact@velarys.fr). La marche à suivre
+Il vous faut Home Assistant OS et la clé d'activation personnelle que Velarys vous a transmise. Pas
+encore de clé ? Demandez-la à [contact@velarys.fr](mailto:contact@velarys.fr). La marche à suivre
 pas à pas est dans l'onglet **Documentation**.
 
 Sans code, l'add-on reste en attente et n'envoie rien.
@@ -101,12 +101,12 @@ nor reads your backups: only their date reaches it. The Velarys server rejects a
 
 **Security.** No port is opened: the add-on only makes outbound HTTPS requests. Every message is
 signed by a key created on your hub, which never leaves it and is left out of backups. The
-enrolment code works once, expires within hours and is removed once used. The add-on is confined to
+activation key works once, expires within hours and is removed once used. The add-on is confined to
 its own files and scores 8 out of 8 on Home Assistant's security rating. The source code is public
 under the MIT licence.
 
-**Installation.** You need Home Assistant OS and the one-time enrolment code sent to you by Velarys
-(ask [contact@velarys.fr](mailto:contact@velarys.fr) if you don't have one). Without a code the
+**Installation.** You need Home Assistant OS and the one-time activation key sent to you by Velarys
+(ask [contact@velarys.fr](mailto:contact@velarys.fr) if you don't have one). Without a key the
 add-on stays idle. Step-by-step instructions are in the **Documentation** tab.
 
 **Stopping.** You can stop or uninstall the add-on at any time. When a contract ends or the hardware

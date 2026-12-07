@@ -33,11 +33,9 @@ options:
   central_url: https://hub.velarys.fr
   enrollment_code: ""
   hub_name: ""
-  heartbeat_interval: 300
   log_level: info
 schema:
   central_url: url
   enrollment_code: str?
   hub_name: str?
-  heartbeat_interval: int(60,3600)
   log_level: list(debug|info|warning|error)

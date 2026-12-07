@@ -107,7 +107,7 @@ que Velarys a préparé l'accès de votre installation.
    à droite, **Dépôts**, puis **Ajouter** `https://github.com/Velarys-org/velarys-ha-addons`.
 2. Dans le magasin d'applications, ouvrir **Suivi et Maintenance**, dans la section **Velarys**, et
    cliquer sur **Installer**.
-3. Dans l'onglet **Configuration**, saisir le **code d'enrôlement** fourni par Velarys, puis
+3. Dans l'onglet **Configuration**, coller la **clé d'activation** fournie par Velarys, puis
    enregistrer.
 4. Dans l'onglet **Info**, activer **Chien de garde** (relance l'add-on s'il s'arrête) et
    **Mise à jour automatique**, laisser **Lancer au démarrage** activé, puis cliquer sur
@@ -126,15 +126,14 @@ qu'une fois et quelques heures.
 | Option | Rôle |
 |---|---|
 | `central_url` | Adresse du central Velarys. Ne pas modifier sans indication de Velarys. |
-| `enrollment_code` | Code d'enrôlement à usage unique. Vide une fois l'add-on enrôlé. |
+| `enrollment_code` | Clé d'activation à usage unique, fournie par Velarys. Vide une fois l'add-on relié. |
 | `hub_name` | Nom facultatif pour distinguer plusieurs installations (« Résidence secondaire »). Ni adresse ni nom de famille. |
-| `heartbeat_interval` | Intervalle souhaité, en secondes. Le central peut en imposer un autre. |
 | `log_level` | Niveau de détail du journal de l'add-on. |
 
 ## Sauvegardes et restauration
 
 La clé de l'installation est **volontairement exclue des sauvegardes** de Home Assistant. Après une
-restauration, ou sur une nouvelle machine, l'add-on demande un nouveau code d'enrôlement : une
+restauration, ou sur une nouvelle machine, l'add-on demande une nouvelle clé d'activation : une
 sauvegarde ne permet donc jamais de se faire passer pour votre installation.
 
 ## Fin du suivi

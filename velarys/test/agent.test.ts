@@ -90,7 +90,7 @@ function harness(central: FakeCentral, overrides: Partial<AgentDeps> & { maxSlee
   const maxSleeps = overrides.maxSleeps ?? 3;
   const deps: AgentDeps = {
     agentVersion: '0.1.0',
-    options: { central_url: central.url, heartbeat_interval: 300, log_level: 'error', enrollment_code: 'ABCD-EFGH-JKMN-PQRS' },
+    options: { central_url: central.url, log_level: 'error', enrollment_code: 'ABCD-EFGH-JKMN-PQRS' },
     rawOptions: { central_url: central.url, enrollment_code: 'ABCD-EFGH-JKMN-PQRS' },
     facts: async () => FACTS,
     clearEnrollmentCode: async () => {
@@ -259,5 +259,45 @@ describe('réglages de l’add-on', () => {
       addonAutoUpdate: null,
       addonBoot: null,
     });
+  });
+});
+
+describe('option heartbeat_interval retirée (0.4.0)', () => {
+  it('lit les options d’un add-on mis à jour sans garder l’ancienne option', async () => {
+    const { mkdtemp, writeFile } = await import('node:fs/promises');
+    const { tmpdir } = await import('node:os');
+    const { join } = await import('node:path');
+    const { readOptions } = await import('../src/options.js');
+    const file = join(await mkdtemp(join(tmpdir(), 'velarys-options-')), 'options.json');
+    await writeFile(file, JSON.stringify({ central_url: 'https://hub.velarys.fr/', heartbeat_interval: 300, log_level: 'info' }));
+    expect(await readOptions(file)).toEqual({ central_url: 'https://hub.velarys.fr', log_level: 'info' });
+  });
+
+  it('ne renvoie pas l’ancienne option au Supervisor en retirant la clé d’activation', async () => {
+    const { SupervisorClient } = await import('../src/supervisor.js');
+    let posted: unknown = null;
+    const server = createServer((req, res) => {
+      let body = '';
+      req.on('data', (c) => (body += c));
+      req.on('end', () => {
+        posted = JSON.parse(body);
+        res.writeHead(200, { 'content-type': 'application/json' }).end('{"result":"ok","data":{}}');
+      });
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    try {
+      const client = new SupervisorClient('jeton', `http://127.0.0.1:${(server.address() as AddressInfo).port}`);
+      const ok = await client.clearEnrollmentCode({
+        central_url: 'https://hub.velarys.fr',
+        enrollment_code: 'ABCD-EFGH-JKMN-PQRS',
+        hub_name: '',
+        heartbeat_interval: 300,
+        log_level: 'info',
+      });
+      expect(ok).toBe(true);
+      expect(posted).toEqual({ options: { central_url: 'https://hub.velarys.fr', hub_name: '', log_level: 'info' } });
+    } finally {
+      server.close();
+    }
   });
 });

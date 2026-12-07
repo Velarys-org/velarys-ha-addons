@@ -124,10 +124,11 @@ export class SupervisorClient {
 
   /**
    * Retire le code d'enrôlement des options une fois utilisé. Les options sont remplacées en bloc,
-   * d'où l'envoi de toutes les autres telles quelles.
+   * d'où l'envoi de toutes les autres telles quelles, sauf `heartbeat_interval` : retirée du schéma en
+   * 0.4.0, elle peut rester dans les options d'un add-on mis à jour, et le Supervisor la refuserait.
    */
   async clearEnrollmentCode(current: Record<string, unknown>): Promise<boolean> {
-    const { enrollment_code: _, ...rest } = current;
+    const { enrollment_code: _, heartbeat_interval: _legacy, ...rest } = current;
     try {
       const res = await this.call('POST', '/addons/self/options', { options: rest });
       return res.ok;
