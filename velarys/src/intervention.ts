@@ -1,7 +1,7 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
-import { ActivityLog, CLIENT_KINDS, createTap, type ActivityEvent } from './activity.js';
+import { ActivityLog, CLIENT_DEFAULT_KINDS, CLIENT_KINDS, createTap, type ActivityEvent } from './activity.js';
 import { createSessionCert, type SessionCert } from './cert.js';
 import type { HaActions, HaLocale } from './ha-actions.js';
 import { log } from './log.js';
@@ -69,7 +69,7 @@ export type SessionSummary = Omit<SessionRecord, 'activity'> & { activityCount: 
 
 const summary = (s: SessionRecord): SessionSummary => {
   const { activity, ...rest } = s;
-  return { ...rest, activityCount: (activity ?? []).filter((e) => CLIENT_KINDS.includes(e.kind)).length };
+  return { ...rest, activityCount: (activity ?? []).filter((e) => CLIENT_DEFAULT_KINDS.includes(e.kind)).length };
 };
 
 export interface InterventionStore {

@@ -434,20 +434,16 @@ h2 {
   display: none;
 }
 
-.log-sub {
-  margin: 0;
-  padding: 14px 18px 6px 44px;
-  border-top: 1px solid var(--line);
-  color: var(--ink-3);
-  font-size: 0.88rem;
-  font-weight: 600;
+/* Second carnet : les terminées et les archives, détaché du premier, replié derrière sa bascule. */
+.log-past {
+  margin-top: 12px;
 }
 
-.log-sub + .log-list li:first-child .row {
+.log-past > .log-toggle:first-child {
   border-top: 0;
 }
 
-/* Pied du carnet : aligné sur la colonne du texte, discret. */
+/* Bascule du second carnet : alignée sur la colonne du texte, discrète. */
 .log-toggle {
   display: flex;
   align-items: center;
@@ -493,10 +489,6 @@ h2 {
 /* Une seule ligne, vide ou non : pas de pied ni de liste à séparer. */
 .log-list:empty {
   display: none;
-}
-
-.log-list:empty + .log-empty:empty + .log-closed[hidden] + .log-toggle {
-  border-top: 0;
 }
 
 .new-reply {
@@ -1118,16 +1110,6 @@ textarea:focus {
   white-space: nowrap;
 }
 
-/* Ligne d'historique d'intervention : lue, pas ouverte. */
-.row.row-static {
-  grid-template-columns: 12px 1fr;
-  cursor: default;
-}
-
-.row.row-static:hover {
-  background: transparent;
-}
-
 /* --- Fenêtre « Autoriser une intervention » --- */
 #intervention-form {
   display: flex;
@@ -1299,38 +1281,113 @@ a.btn {
   }
 }
 
-/* --- « Ce que Velarys a fait » : relevé d'une intervention, replié sous sa ligne --- */
-.activity-more {
-  margin-top: 6px;
+/* --- Demande d'intervention : la session en tête, le relevé intercalé dans le fil --- */
+.thread-session {
+  margin: 0 0 16px;
+  padding: 12px 16px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-soft);
 }
 
-.activity-more summary {
-  cursor: pointer;
+.session-facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 14px;
+  margin: 0;
+  font-size: 0.92rem;
+}
+
+.session-facts dt {
+  color: var(--ink-3);
+}
+
+.session-facts dd {
+  margin: 0;
+  color: var(--ink);
+}
+
+.activity-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
   color: var(--ink-2);
-  font-size: 0.9rem;
-  font-weight: 600;
+  font-size: 0.88rem;
 }
 
-.activity-list {
-  list-style: none;
-  margin: 8px 0 0;
+.activity-bar .btn-text {
   padding: 0;
-  font-size: 0.86rem;
+  font-size: 0.88rem;
 }
 
-.activity-list li {
+.thread .activity {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
   align-items: baseline;
-  padding: 3px 0 3px 10px;
+  margin-left: 4px;
+  padding: 2px 0 2px 10px;
   border-left: 2px solid var(--line);
+  color: var(--ink-2);
+  font-size: 0.86rem;
+}
+
+.thread .activity time {
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.thread .activity-action {
+  border-left-color: var(--mint-ink);
+}
+
+/* Sous une ligne d'intervention : sa durée et qui s'est connecté. */
+.row-sub {
+  color: var(--ink-3);
+  font-size: 0.88rem;
+}
+
+/* --- Boîtier pas encore relié, ou suivi arrêté : quoi faire --- */
+.setup {
+  margin: 0 0 16px;
+  padding: 16px 20px;
+  border: 1px solid var(--amber-line);
+  border-radius: var(--radius);
+  background: var(--amber-soft);
+}
+
+.setup h2 {
+  font-size: 1.05rem;
+}
+
+.setup-steps {
+  margin: 10px 0 0;
+  padding-left: 1.3rem;
   color: var(--ink-2);
 }
 
-.activity-list time {
-  color: var(--ink-3);
-  font-variant-numeric: tabular-nums;
+.setup-steps li + li {
+  margin-top: 4px;
+}
+
+.setup-help {
+  margin: 12px 0 0;
+  color: var(--ink-2);
+}
+
+.setup-help a {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* Fermer la carte d'une intervention terminée : plus discret que les boutons d'action. */
+#session-dismiss {
+  width: 32px;
+  height: 32px;
 }
 
 .activity-kind {

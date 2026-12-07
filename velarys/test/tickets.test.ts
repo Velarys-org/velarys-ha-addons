@@ -359,6 +359,15 @@ describe('panneau (ingress)', () => {
     expect((await fetch(`${panelUrl}/panel.js`)).headers.get('content-type')).toContain('javascript');
   });
 
+  it('dit si le hub est relié à Velarys', async () => {
+    await startPanel(['127.0.0.1']);
+    expect(await (await fetch(`${panelUrl}/api/state`)).json()).toEqual({ enrollment: 'enrolled' });
+    identity = null;
+    expect(await (await fetch(`${panelUrl}/api/state`)).json()).toEqual({ enrollment: 'not_enrolled' });
+    identity = { ...enrolledIdentity(), revokedAt: new Date().toISOString() };
+    expect(await (await fetch(`${panelUrl}/api/state`)).json()).toEqual({ enrollment: 'revoked' });
+  });
+
   it('exige l’en-tête anti-CSRF pour envoyer', async () => {
     await startPanel(['127.0.0.1']);
     const res = await fetch(`${panelUrl}/api/tickets`, {

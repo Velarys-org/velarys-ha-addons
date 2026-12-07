@@ -29,6 +29,16 @@
       <div id="view-home">
       <h1 class="title" data-t="title"></h1>
 
+      <!-- Boîtier pas encore relié à Velarys, ou suivi arrêté : quoi faire, à la place des actions. -->
+      <section class="setup" id="setup" hidden aria-labelledby="setup-title">
+        <h2 id="setup-title"></h2>
+        <ol class="setup-steps" id="setup-steps"></ol>
+        <p class="setup-help">
+          <span id="setup-help"></span>
+          <a id="setup-contact" target="_blank" rel="noopener noreferrer"></a>
+        </p>
+      </section>
+
       <!-- Intervention en cours ou tout juste terminée : l'état que le client doit voir d'abord. -->
       <section class="session" id="session" hidden aria-live="polite" aria-labelledby="session-title">
         <span class="session-mark" aria-hidden="true"></span>
@@ -39,6 +49,10 @@
         <div class="session-actions">
           <a class="btn btn-ghost" id="session-thread" hidden href="#"></a>
           <button type="button" class="btn btn-ghost" id="session-stop" hidden data-t="endNow"></button>
+          <!-- Une intervention terminée se masque : elle reste dans « Vos demandes ». -->
+          <button type="button" class="close" id="session-dismiss" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
+          </button>
         </div>
       </section>
 
@@ -66,36 +80,28 @@
 
       <section class="requests" aria-labelledby="list-title">
         <h2 id="list-title" data-t="listTitle"></h2>
-        <!-- Le carnet : un seul objet, des lignes ; les terminées s'y rangent, repliées dans son pied. -->
+        <!-- Le carnet : un seul objet, des lignes ; les demandes en cours seulement. -->
         <div class="log">
           <ul class="log-list" id="tickets"></ul>
           <p class="log-empty status" id="list-status" role="status"></p>
-          <div class="log-closed" id="closed-wrap" hidden>
-            <p class="log-sub" data-t="closedLabel"></p>
-            <ul class="log-list" id="tickets-closed"></ul>
-          </div>
+        </div>
+        <!-- Terminées et archivées : un second carnet, détaché du premier, replié derrière sa bascule. -->
+        <div class="log log-past" id="past" hidden>
           <button type="button" class="log-toggle" id="toggle-closed" hidden aria-expanded="false" aria-controls="closed-wrap">
             <span id="toggle-closed-label"></span>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
           </button>
-          <!-- Archives : closes depuis 90 jours sans mouvement, toujours consultables, repliées à chaque visite. -->
-          <div class="log-closed" id="archived-wrap" hidden>
-            <p class="log-sub" data-t="archivedLabel"></p>
-            <ul class="log-list" id="tickets-archived"></ul>
+          <div class="log-closed" id="closed-wrap" hidden>
+            <ul class="log-list" id="tickets-closed"></ul>
           </div>
+          <!-- Archives : closes depuis 90 jours sans mouvement, toujours consultables, repliées à chaque visite. -->
           <button type="button" class="log-toggle" id="toggle-archived" hidden aria-expanded="false" aria-controls="archived-wrap">
             <span id="toggle-archived-label"></span>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
           </button>
-        </div>
-      </section>
-
-
-      <!-- Interventions passées : quand, combien de temps, comment elles se sont terminées. -->
-      <section class="requests" id="interventions" hidden aria-labelledby="interventions-title">
-        <h2 id="interventions-title" data-t="interventionsTitle"></h2>
-        <div class="log">
-          <ul class="log-list" id="interventions-list"></ul>
+          <div class="log-closed" id="archived-wrap" hidden>
+            <ul class="log-list" id="tickets-archived"></ul>
+          </div>
         </div>
       </section>
 
@@ -154,6 +160,14 @@
             </svg>
             <span id="live-text"></span>
           </button>
+        </div>
+        <!-- Demande d'intervention : la session (quand, combien de temps, qui, comment elle a fini). -->
+        <div class="thread-session" id="thread-session" hidden>
+          <dl class="session-facts" id="session-facts"></dl>
+          <div class="activity-bar" id="activity-bar" hidden>
+            <span class="activity-intro" id="activity-intro"></span>
+            <button type="button" class="btn btn-text" id="activity-toggle" aria-pressed="false"></button>
+          </div>
         </div>
         <ol class="thread" id="thread"></ol>
         <form id="reply-form" class="reply" novalidate>

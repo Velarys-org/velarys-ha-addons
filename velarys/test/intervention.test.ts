@@ -729,7 +729,12 @@ describe('relevé d’activité de la session', () => {
     await svc.open(HOUR, { id: null, name: null });
     await svc.settled();
     const feed = tap!();
-    feed(Buffer.from('GET /config/integrations/dashboard HTTP/1.1\r\nHost: x\r\n\r\nGET /frontend_latest/app.js HTTP/1.1\r\nHost: x\r\n\r\n'));
+    feed(
+      Buffer.from(
+        'GET /config/integrations/dashboard HTTP/1.1\r\nHost: x\r\n\r\nGET /frontend_latest/app.js HTTP/1.1\r\nHost: x\r\n\r\n' +
+          'POST /api/services/light/turn_on HTTP/1.1\r\nHost: x\r\nContent-Length: 0\r\n\r\n',
+      ),
+    );
     const live = await svc.status();
     expect(live.session).toMatchObject({ activityCount: 1 });
     expect(live.session).not.toHaveProperty('activity');
@@ -738,9 +743,10 @@ describe('relevé d’activité de la session', () => {
     expect(status.history[0]).toMatchObject({ activityCount: 1 });
     expect(status.history[0]).not.toHaveProperty('activity');
     const events = await svc.activityOf(status.history[0]!.id);
-    // Le client ne voit que pages et sections ; le central reçoit tout.
-    expect(events!.map((e) => [e.kind, e.label])).toEqual([['page', '/config/integrations/dashboard']]);
-    expect(closed).toEqual([2]);
+    // Le client reçoit pages, sections et actions (ces dernières derrière « Tout voir ») ; le central reçoit tout.
+    expect(events!.map((e) => e.kind)).toEqual(['page', 'action']);
+    expect(events!.some((e) => e.kind === 'request')).toBe(false);
+    expect(closed).toEqual([3]);
   });
 });
 

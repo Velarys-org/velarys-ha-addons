@@ -45,7 +45,23 @@ const T = {
     },
     noteLabel: `Que doit faire Velarys${NB}? (facultatif)`,
     writeToVelarys: 'Écrire à Velarys',
-    seeMessages: 'Voir les messages',
+    seeDetails: 'Voir le détail',
+    dismiss: 'Masquer',
+    setup: {
+      title: 'Votre installation n’est pas encore reliée à Velarys',
+      steps: [
+        'Dans Home Assistant, ouvrez Paramètres › Applications › Velarys, onglet Configuration.',
+        `Collez la clé d’activation reçue de Velarys dans le champ «${NB}Clé d’activation${NB}», puis enregistrez.`,
+        'Redémarrez l’application (onglet Info). Ce panneau s’ouvre dans la minute.',
+      ],
+      help: `Pas reçu de clé, ou besoin d’aide${NB}?`,
+    },
+    revokedSetup: {
+      title: 'Le suivi Velarys est arrêté sur ce boîtier',
+      help: 'Pour le reprendre, ou pour toute question,',
+    },
+    contactCta: 'contactez Velarys',
+    contactUrl: 'https://www.velarys.fr/#contact',
     interventionErrors: {
       not_available: 'L’intervention à distance n’est pas encore disponible pour votre installation. Contactez Velarys.',
       busy: 'Une intervention est déjà en cours.',
@@ -54,13 +70,22 @@ const T = {
       note_too_long: `Le message dépasse 2${NB}000 caractères.`,
       default: 'Rien n’a été ouvert. Réessayez dans quelques minutes, ou appelez Velarys.',
     },
-    interventionsTitle: 'Vos interventions',
     closeReason: { expired: 'Durée écoulée', customer: 'Arrêtée par vous', restart: 'Close au redémarrage', velarys: 'Terminée par Velarys' },
+    sessionFacts: {
+      authorized: 'Autorisée',
+      authorizedValue: (date, length) => `${date}, pour ${length}`,
+      who: 'Velarys',
+      end: 'Fin',
+      running: (until) => `En cours, jusqu’à ${until}`,
+      endValue: (reason, at) => `${reason}, à ${at}`,
+    },
+    activityIntro: 'Entre les messages, ce que Velarys a consulté.',
+    activityAll: 'Tout voir',
+    activityLess: 'Pages et sections seulement',
     connectedAt: (at, names) => `${names && names.length ? `${names.join(' et ')}, de Velarys,` : 'Velarys'} connecté à ${at}`,
     connectedTitle: (names) =>
       names.length ? `${names.join(' et ')}, de Velarys, ${names.length > 1 ? 'sont connectés' : 'est connecté'}` : 'Velarys est connecté',
     notConnected: 'Velarys ne s’est pas connecté',
-    activityTitle: (n) => `Ce que Velarys a consulté (${n})`,
     activityError: 'Le relevé ne peut pas s’afficher pour l’instant.',
     activityKind: { page: 'Page', section: 'Section', action: 'Action', request: 'HTTP', ws: 'WS' },
     followTitle: 'La lettre de Velarys',
@@ -86,10 +111,8 @@ const T = {
     listTitle: 'Vos demandes',
     empty: 'Vous n’avez encore envoyé aucune demande.',
     noOpen: 'Aucune demande en cours.',
-    closedLabel: 'Terminées',
     showClosed: (n) => `Afficher les demandes terminées (${n})`,
     hideClosed: 'Masquer les demandes terminées',
-    archivedLabel: `Archivées, terminées depuis plus de 90${NB}jours`,
     showArchived: (n) => `Afficher les archives (${n})`,
     hideArchived: 'Masquer les archives',
     noText: 'Texte non conservé sur ce boîtier.',
@@ -170,7 +193,23 @@ const T = {
     },
     noteLabel: 'What should Velarys do? (optional)',
     writeToVelarys: 'Write to Velarys',
-    seeMessages: 'See the messages',
+    seeDetails: 'See details',
+    dismiss: 'Dismiss',
+    setup: {
+      title: 'Your installation is not linked to Velarys yet',
+      steps: [
+        'In Home Assistant, open Settings › Apps › Velarys, Configuration tab.',
+        'Paste the activation key you received from Velarys into the “Activation key” field, then save.',
+        'Restart the app (Info tab). This panel opens within a minute.',
+      ],
+      help: 'No key received, or need help?',
+    },
+    revokedSetup: {
+      title: 'Velarys monitoring has been stopped on this device',
+      help: 'To resume it, or for any question,',
+    },
+    contactCta: 'contact Velarys',
+    contactUrl: 'https://www.velarys.fr/en#contact',
     interventionErrors: {
       not_available: 'Remote intervention is not available for your installation yet. Please contact Velarys.',
       busy: 'An intervention is already in progress.',
@@ -179,13 +218,22 @@ const T = {
       note_too_long: 'The message is longer than 2,000 characters.',
       default: 'Nothing was opened. Try again in a few minutes, or call Velarys.',
     },
-    interventionsTitle: 'Your interventions',
     closeReason: { expired: 'Time is up', customer: 'Stopped by you', restart: 'Closed on restart', velarys: 'Finished by Velarys' },
+    sessionFacts: {
+      authorized: 'Allowed',
+      authorizedValue: (date, length) => `${date}, for ${length}`,
+      who: 'Velarys',
+      end: 'End',
+      running: (until) => `In progress, until ${until}`,
+      endValue: (reason, at) => `${reason}, at ${at}`,
+    },
+    activityIntro: 'Between the messages, what Velarys looked at.',
+    activityAll: 'Show everything',
+    activityLess: 'Pages and sections only',
     connectedAt: (at, names) => `${names && names.length ? `${names.join(' and ')}, from Velarys,` : 'Velarys'} connected at ${at}`,
     connectedTitle: (names) =>
       names.length ? `${names.join(' and ')}, from Velarys, ${names.length > 1 ? 'are' : 'is'} connected` : 'Velarys is connected',
     notConnected: 'Velarys did not connect',
-    activityTitle: (n) => `What Velarys looked at (${n})`,
     activityError: 'The record cannot be shown right now.',
     activityKind: { page: 'Page', section: 'Section', action: 'Action', request: 'HTTP', ws: 'WS' },
     followTitle: 'The Velarys newsletter',
@@ -211,10 +259,8 @@ const T = {
     listTitle: 'Your requests',
     empty: 'You have not sent any request yet.',
     noOpen: 'No request in progress.',
-    closedLabel: 'Closed',
     showClosed: (n) => `Show closed requests (${n})`,
     hideClosed: 'Hide closed requests',
-    archivedLabel: 'Archived, closed more than 90 days ago',
     showArchived: (n) => `Show archived requests (${n})`,
     hideArchived: 'Hide archived requests',
     noText: 'Text not kept on this device.',
@@ -408,6 +454,13 @@ function ticketItem(ticket) {
   state.className = 'row-state';
   state.textContent = statusLabel(ticket);
   foot.append(state);
+  const session = ticket.kind === 'intervention' ? sessionOfTicket(ticket.id) : null;
+  if (session) {
+    const sub = document.createElement('span');
+    sub.className = 'row-sub';
+    sub.textContent = sessionLine(session);
+    foot.append(sub);
+  }
   if (hasNewReply(ticket)) {
     const flag = document.createElement('span');
     flag.className = 'new-reply';
@@ -429,7 +482,7 @@ function ticketItem(ticket) {
   return li;
 }
 
-/** Ouvertes en haut du carnet ; terminées repliées dans son pied ; archivées (90 jours) à part. */
+/** Ouvertes dans le carnet ; terminées et archivées (90 jours) dans un second, replié et détaché. */
 function renderList() {
   const open = tickets.filter((x) => x.status !== 'closed');
   const closed = tickets.filter((x) => x.status === 'closed' && !x.archived);
@@ -437,6 +490,7 @@ function renderList() {
   $('tickets').replaceChildren(...open.map(ticketItem));
   $('tickets-closed').replaceChildren(...closed.map(ticketItem));
   $('tickets-archived').replaceChildren(...archived.map(ticketItem));
+  $('past').hidden = closed.length === 0 && archived.length === 0;
 
   if (tickets.length === 0) setStatus($('list-status'), t.empty);
   else if (open.length === 0) setStatus($('list-status'), t.noOpen);
@@ -474,6 +528,7 @@ $('toggle-closed').addEventListener('click', () => {
 
 async function refresh() {
   if (!tickets.length) setStatus($('list-status'), t.loading);
+  if (enrollment !== 'enrolled') refreshState();
   try {
     tickets = await api('GET', 'api/tickets');
     loaded = true;
@@ -483,10 +538,50 @@ async function refresh() {
     $('tickets').replaceChildren();
     $('tickets-closed').replaceChildren();
     $('tickets-archived').replaceChildren();
-    $('toggle-closed').hidden = true;
-    $('toggle-archived').hidden = true;
-    setStatus($('list-status'), ['not_enrolled', 'revoked'].includes(error.code) ? errorText(error.code) : t.listError, 'warn');
+    $('past').hidden = true;
+    if (['not_enrolled', 'revoked'].includes(error.code)) {
+      // L'encadré du haut dit quoi faire ; la liste reste simplement vide.
+      enrollment = error.code;
+      renderSetup();
+      setStatus($('list-status'), t.empty);
+    } else setStatus($('list-status'), t.listError, 'warn');
   }
+}
+
+// --- Boîtier relié ou non à Velarys -------------------------------------------------------------
+// Tant que l'add-on n'est pas relié (clé d'activation pas encore saisie), ou après un arrêt du suivi,
+// les deux actions sont fermées et l'encadré du haut dit quoi faire.
+
+/** 'enrolled', 'not_enrolled', 'revoked', ou `null` (agent plus ancien : rien n'est fermé). */
+let enrollment = null;
+
+async function refreshState() {
+  try {
+    enrollment = (await api('GET', 'api/state')).enrollment;
+  } catch {
+    /* agent antérieur : l'état reste celui déduit de la liste */
+  }
+  renderSetup();
+}
+
+function renderSetup() {
+  const blocked = enrollment === 'not_enrolled' || enrollment === 'revoked';
+  $('setup').hidden = !blocked;
+  // Rien à lister tant que le hub n'est pas relié : la section reviendrait vide.
+  document.querySelector('.requests').hidden = blocked;
+  for (const btn of document.querySelectorAll('.action[data-kind]:not([data-kind="intervention"])')) btn.disabled = blocked;
+  if (blocked) {
+    const texts = enrollment === 'revoked' ? t.revokedSetup : t.setup;
+    $('setup').dataset.state = enrollment;
+    $('setup-title').textContent = texts.title;
+    const steps = texts.steps || [];
+    $('setup-steps').hidden = steps.length === 0;
+    $('setup-steps').replaceChildren(...steps.map((step) => Object.assign(document.createElement('li'), { textContent: step })));
+    $('setup-help').textContent = `${texts.help} `;
+    $('setup-contact').textContent = t.contactCta;
+    $('setup-contact').href = t.contactUrl;
+  }
+  renderSession();
 }
 
 // --- Nouvelle demande --------------------------------------------------------------------------
@@ -563,14 +658,16 @@ function renderThread() {
   const ticket = tickets.find((x) => x.id === openTicketId);
   for (const el of ['thread-title', 'thread-meta', 'thread', 'reply-form', 'closed-note']) $(el).hidden = !ticket;
   if (!ticket) {
+    $('thread-session').hidden = true;
     setStatus($('detail-status'), tickets.length || loaded ? t.notFound : t.loading);
     return;
   }
   setStatus($('detail-status'), '');
   $('thread-title').textContent = t.kind[ticket.kind] || ticket.kind;
   $('thread-meta').replaceChildren(timeEl(ticket.createdAt), document.createTextNode(' · '), pill(ticket));
-  const list = $('thread');
-  list.replaceChildren(bubble('client', ticket.createdAt, ticket.text === null ? t.noText : ticket.text, ticket.text === null ? 'muted' : ''));
+
+  // Le fil, et pour une intervention le relevé de ce que Velarys a consulté, intercalé par heure.
+  const items = [{ at: ticket.createdAt, node: bubble('client', ticket.createdAt, ticket.text === null ? t.noText : ticket.text, ticket.text === null ? 'muted' : '') }];
   let hidden = 0;
   for (const m of ticket.thread) {
     if (m.state === 'unverified') {
@@ -578,8 +675,18 @@ function renderThread() {
       continue;
     }
     const text = m.state === 'missing' ? t.noText : messageText(m);
-    list.append(bubble(m.author, m.createdAt, text, m.state === 'missing' ? 'muted' : ''));
+    items.push({ at: m.createdAt, node: bubble(m.author, m.createdAt, text, m.state === 'missing' ? 'muted' : '') });
   }
+  const session = ticket.kind === 'intervention' ? sessionOfTicket(ticket.id) : null;
+  renderSessionFacts(session);
+  if (session) {
+    loadActivity(session);
+    const events = activityCache.get(session.id)?.events || [];
+    for (const e of events.filter((x) => showAllActivity || DEFAULT_ACTIVITY.includes(x.kind))) items.push({ at: e.at, node: activityItem(e) });
+  }
+  items.sort((a, b) => new Date(a.at).getTime() - new Date(b.at).getTime());
+  const list = $('thread');
+  list.replaceChildren(...items.map((i) => i.node));
   if (hidden) {
     const li = document.createElement('li');
     li.className = 'thread-warning';
@@ -717,8 +824,26 @@ let intervention = null;
 let interventionTimer = null;
 const fmtTime = new Intl.DateTimeFormat(t.date, { timeStyle: 'short' });
 const hhmm = (iso) => fmtTime.format(new Date(iso));
-/** Une intervention terminée reste affichée en tête une journée. */
+/** Une intervention terminée reste affichée en tête une journée, sauf si le client la masque. */
 const ENDED_VISIBLE_MS = 24 * 3600_000;
+const DISMISSED_KEY = 'velarys-dismissed-session';
+function dismissedSession() {
+  try {
+    return localStorage.getItem(DISMISSED_KEY);
+  } catch {
+    return null;
+  }
+}
+$('session-dismiss').setAttribute('aria-label', t.dismiss);
+$('session-dismiss').title = t.dismiss;
+$('session-dismiss').addEventListener('click', () => {
+  try {
+    localStorage.setItem(DISMISSED_KEY, $('session-dismiss').dataset.session || '');
+  } catch {
+    /* sans stockage, la carte reviendra à la prochaine visite */
+  }
+  $('session').hidden = true;
+});
 
 function minutesText(ms) {
   const min = Math.max(1, Math.round(ms / 60_000));
@@ -738,11 +863,13 @@ function renderSession() {
   }
   const { phase, session, history, error, available } = intervention;
 
-  // La carte d'action : ouverte seulement si le tunnel est prêt et qu'aucune session ne tourne.
-  cta.disabled = !available || phase !== 'idle';
+  const blocked = enrollment === 'not_enrolled' || enrollment === 'revoked';
+  // La carte d'action : ouverte seulement si le boîtier est relié, le tunnel prêt et aucune session en cours.
+  cta.disabled = blocked || !available || phase !== 'idle';
   // « Bientôt » ne vaut que pour un agent qui ne connaît pas l'intervention ; ici le texte de la carte dit tout.
   badge.hidden = true;
-  hint.textContent = !available ? t.interventionUnavailable : phase !== 'idle' ? t.interventionActiveHint : t.ctaInterventionHint;
+  // Hub pas encore relié : l'encadré du dessus dit déjà quoi faire, la carte garde sa description.
+  hint.textContent = blocked ? t.ctaInterventionHint : !available ? t.interventionUnavailable : phase !== 'idle' ? t.interventionActiveHint : t.ctaInterventionHint;
 
   let state = null;
   let text = '';
@@ -756,7 +883,7 @@ function renderSession() {
   } else if (error) {
     state = 'failed';
     text = t.interventionErrors[error] || t.interventionErrors.default;
-  } else if (history[0] && Date.now() - new Date(history[0].closedAt).getTime() < ENDED_VISIBLE_MS) {
+  } else if (history[0] && Date.now() - new Date(history[0].closedAt).getTime() < ENDED_VISIBLE_MS && history[0].id !== dismissedSession()) {
     state = history[0].closeReason === 'velarys' ? 'endedByVelarys' : 'ended';
     text = t.session[state][1](hhmm(history[0].closedAt));
   }
@@ -766,8 +893,11 @@ function renderSession() {
   thread.hidden = !(shown && shown.ticketId);
   if (shown && shown.ticketId) {
     thread.href = `#/demande/${shown.ticketId}`;
-    thread.textContent = phase === 'active' ? t.writeToVelarys : t.seeMessages;
+    thread.textContent = phase === 'active' ? t.writeToVelarys : t.seeDetails;
   }
+  const dismiss = $('session-dismiss');
+  dismiss.hidden = !(state === 'ended' || state === 'endedByVelarys');
+  dismiss.dataset.session = dismiss.hidden ? '' : history[0].id;
   card.hidden = !state;
   if (!state) return;
   card.dataset.state = state === 'endedByVelarys' ? 'ended' : state;
@@ -778,85 +908,98 @@ function renderSession() {
 }
 
 const fmtSeconds = new Intl.DateTimeFormat(t.date, { timeStyle: 'medium' });
+/** Ce que le relevé montre d'emblée ; « Tout voir » ajoute les actions (l'agent n'envoie rien d'autre). */
+const DEFAULT_ACTIVITY = ['page', 'section'];
+/** Relevé de chaque session, relu pendant la session, gardé une fois close. */
+const activityCache = new Map();
+let activityLoading = null;
+let showAllActivity = false;
 
-/** Relevé d'une session, chargé à l'ouverture du volet : les pages et sections ouvertes par Velarys. */
-function activityBlock(s) {
-  const box = document.createElement('details');
-  box.className = 'activity-more';
-  const summary = document.createElement('summary');
-  summary.textContent = t.activityTitle(s.activityCount);
-  const list = document.createElement('ul');
-  list.className = 'activity-list';
-  let events = null;
-  const render = () => {
-    list.replaceChildren(
-      ...events.map((e) => {
-        const li = document.createElement('li');
-        li.className = `activity-${e.kind}`;
-        const time = document.createElement('time');
-        time.dateTime = e.at;
-        time.textContent = fmtSeconds.format(new Date(e.at));
-        const kind = document.createElement('span');
-        kind.className = 'activity-kind';
-        kind.textContent = t.activityKind[e.kind] || e.kind;
-        const label = document.createElement('span');
-        label.textContent = e.label;
-        li.append(time, kind, label);
-        return li;
-      }),
-    );
-  };
-  box.addEventListener('toggle', async () => {
-    if (!box.open || events) return;
-    try {
-      events = (await api('GET', `api/intervention/${s.id}/activity`)).events;
-      render();
-    } catch {
-      list.replaceChildren(Object.assign(document.createElement('li'), { textContent: t.activityError }));
-    }
-  });
-  box.append(summary, list);
-  return box;
+/** La session d'une demande d'intervention : en cours, ou dans l'historique gardé par l'agent. */
+function sessionOfTicket(ticketId) {
+  if (!intervention) return null;
+  if (intervention.session && intervention.session.ticketId === ticketId) return intervention.session;
+  return intervention.history.find((s) => s.ticketId === ticketId) || null;
 }
 
-function historyItem(s) {
+const lengthText = (sec) => t.durations[sec] || minutesText(sec * 1000);
+const whoText = (s) => (s.connectedBy && s.connectedBy.length ? s.connectedBy.join(lang === 'fr' ? ' et ' : ' and ') : null);
+
+/** Sous une ligne d'intervention : combien de temps l'accès est resté ouvert, et qui s'est connecté. */
+function sessionLine(s) {
+  if (!s.closedAt) return t.interventionActiveHint;
+  return `${minutesText(new Date(s.closedAt) - new Date(s.openedAt))} · ${s.firstConnectedAt ? whoText(s) || t.velarys : t.notConnected}`;
+}
+
+/** En tête d'une demande d'intervention : quand, combien de temps, qui, comment elle a fini. */
+function renderSessionFacts(s) {
+  $('thread-session').hidden = !s;
+  if (!s) return;
+  const f = t.sessionFacts;
+  const who = !s.closedAt
+    ? s.connected
+      ? t.connectedTitle(s.connectedNow && s.connectedNow.length ? s.connectedNow : s.connectedBy || [])
+      : t.session.waiting[0]
+    : s.firstConnectedAt
+      ? t.connectedAt(hhmm(s.firstConnectedAt), s.connectedBy)
+      : t.notConnected;
+  const rows = [
+    [f.authorized, f.authorizedValue(fmtDate.format(new Date(s.openedAt)), lengthText(s.durationSec))],
+    [f.who, who],
+    [f.end, s.closedAt ? f.endValue(t.closeReason[s.closeReason] || '', hhmm(s.closedAt)) : f.running(hhmm(s.expiresAt))],
+  ];
+  $('session-facts').replaceChildren(
+    ...rows.flatMap(([k, v]) => [Object.assign(document.createElement('dt'), { textContent: k }), Object.assign(document.createElement('dd'), { textContent: v })]),
+  );
+  const cached = activityCache.get(s.id);
+  const events = (cached && cached.events) || [];
+  const hasMore = events.some((e) => !DEFAULT_ACTIVITY.includes(e.kind));
+  $('activity-bar').hidden = !cached || (!cached.error && events.length === 0);
+  $('activity-intro').textContent = cached && cached.error ? t.activityError : t.activityIntro;
+  const toggle = $('activity-toggle');
+  toggle.hidden = !hasMore;
+  toggle.textContent = showAllActivity ? t.activityLess : t.activityAll;
+  toggle.setAttribute('aria-pressed', String(showAllActivity));
+}
+
+/** Relit le relevé d'une session : à chaque passage pendant la session, une fois après sa fin. */
+async function loadActivity(s) {
+  const cached = activityCache.get(s.id);
+  const live = !s.closedAt;
+  if (activityLoading === s.id) return;
+  if (cached && (live || cached.error ? Date.now() - cached.at < LIVE_MS - 500 : cached.closed)) return;
+  activityLoading = s.id;
+  try {
+    const { events } = await api('GET', `api/intervention/${s.id}/activity`);
+    activityCache.set(s.id, { events, at: Date.now(), closed: !live });
+  } catch {
+    activityCache.set(s.id, { events: cached ? cached.events : null, at: Date.now(), closed: false, error: true });
+  } finally {
+    activityLoading = null;
+  }
+  if (openTicketId === s.ticketId) renderThread();
+}
+
+$('activity-toggle').addEventListener('click', () => {
+  showAllActivity = !showAllActivity;
+  renderThread();
+});
+
+/** Une ligne du relevé dans le fil : l'heure, le type, ce qui a été ouvert ou fait. */
+function activityItem(e) {
   const li = document.createElement('li');
-  const row = document.createElement('div');
-  row.className = 'row row-closed row-static';
-  const mark = document.createElement('span');
-  mark.className = 'row-mark';
-  mark.setAttribute('aria-hidden', 'true');
-  const main = document.createElement('span');
-  main.className = 'row-main';
-  const head = document.createElement('span');
-  head.className = 'row-head';
-  const when = document.createElement('span');
-  when.className = 'row-kind';
-  when.textContent = fmtDate.format(new Date(s.openedAt));
-  const length = document.createElement('span');
-  length.className = 'row-date';
-  length.textContent = minutesText(new Date(s.closedAt).getTime() - new Date(s.openedAt).getTime());
-  head.append(when, length);
-  const text = document.createElement('span');
-  text.className = 'row-text';
-  text.textContent = s.firstConnectedAt ? t.connectedAt(hhmm(s.firstConnectedAt), s.connectedBy) : t.notConnected;
-  const foot = document.createElement('span');
-  foot.className = 'row-foot';
-  const reason = document.createElement('span');
-  reason.className = 'row-state';
-  reason.textContent = t.closeReason[s.closeReason] || '';
-  foot.append(reason);
-  main.append(head, text, foot);
-  if (s.activityCount > 0) main.append(activityBlock(s));
-  row.append(mark, main);
-  li.append(row);
+  li.className = `activity activity-${e.kind}`;
+  const time = document.createElement('time');
+  time.dateTime = e.at;
+  time.textContent = fmtSeconds.format(new Date(e.at));
+  const kind = document.createElement('span');
+  kind.className = 'activity-kind';
+  kind.textContent = t.activityKind[e.kind] || e.kind;
+  const label = document.createElement('span');
+  label.className = 'activity-label';
+  label.textContent = e.label;
+  li.append(time, kind, label);
   return li;
-}
-
-function renderInterventionHistory() {
-  const history = intervention ? intervention.history.slice(0, 5) : [];
-  $('interventions').hidden = history.length === 0;
-  $('interventions-list').replaceChildren(...history.map(historyItem));
 }
 
 async function refreshIntervention() {
@@ -867,7 +1010,9 @@ async function refreshIntervention() {
     intervention = null; // agent plus ancien ou indisponible : la carte reste fermée
   }
   renderSession();
-  renderInterventionHistory();
+  // Les lignes d'intervention du carnet, et la vue ouverte, portent l'état de leur session.
+  renderList();
+  if (openTicketId) renderThread();
   const phase = intervention && intervention.phase;
   const delay = phase === 'opening' || phase === 'closing' ? 2000 : phase === 'active' ? 5000 : 60_000;
   interventionTimer = setTimeout(refreshIntervention, delay);
@@ -957,6 +1102,7 @@ for (const btn of document.querySelectorAll('[data-close]')) {
 }
 
 route();
+refreshState();
 refresh();
 refreshIntervention();
 // Toutes les minutes : nouvelles réponses, et les « il y a 5 min » qui vieillissent.

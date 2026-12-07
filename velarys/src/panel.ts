@@ -185,6 +185,8 @@ export function createPanelServer(options: PanelOptions): Server {
       }
 
       if (path === '/api/version' && req.method === 'GET') return send(res, 200, { version: options.agentVersion });
+      // Relié à Velarys, pas encore, ou suivi arrêté : le panneau en dépend pour ouvrir ses actions.
+      if (path === '/api/state' && req.method === 'GET') return send(res, 200, { enrollment: await options.tickets.enrollment() });
 
       send(res, 404, { error: 'not_found' });
     } catch (error) {

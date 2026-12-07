@@ -18,11 +18,13 @@ export type ActivityKind = 'page' | 'section' | 'action' | 'request' | 'ws';
 /** Ce qui s'affiche par défaut ; `request` et `ws` sont le détail technique, derrière « Tout afficher ». */
 export const VISIBLE_KINDS: readonly ActivityKind[] = ['page', 'section', 'action'];
 /**
- * Ce que voit le client, première version (décision d'Arnaud, 01/12/2026) : les pages et sections
- * seulement. Requêtes et commandes brutes inquiètent plus qu'elles ne rassurent ; le relevé complet
- * reste chez Velarys.
+ * Ce que reçoit le panneau du client (décision d'Arnaud, 07/12/2026, assouplissant celle du 01/12) :
+ * les pages et sections, affichées par défaut, et les actions, derrière « Tout voir ». Requêtes et
+ * commandes brutes inquiètent plus qu'elles ne rassurent : elles restent chez Velarys.
  */
-export const CLIENT_KINDS: readonly ActivityKind[] = ['page', 'section'];
+export const CLIENT_KINDS: readonly ActivityKind[] = ['page', 'section', 'action'];
+/** Ce que le panneau montre d'emblée, et compte sous chaque intervention. */
+export const CLIENT_DEFAULT_KINDS: readonly ActivityKind[] = ['page', 'section'];
 
 export interface ActivityEvent {
   at: string;

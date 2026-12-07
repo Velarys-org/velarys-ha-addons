@@ -175,6 +175,15 @@ export class TicketService {
     this.fetchImpl = deps.fetchImpl ?? fetch;
   }
 
+  /**
+   * Où en est ce hub avec Velarys : le panneau l'affiche avant tout, pour dire au client quoi faire
+   * tant que l'add-on n'est pas relié (clé d'activation à saisir) ou après un arrêt du suivi.
+   */
+  async enrollment(): Promise<'enrolled' | 'not_enrolled' | 'revoked'> {
+    const identity = await this.identity();
+    return identity.ok ? 'enrolled' : identity.error === 'revoked' ? 'revoked' : 'not_enrolled';
+  }
+
   private async identity(): Promise<TicketResult<HubIdentity>> {
     const identity = await this.deps.loadIdentity();
     if (!identity) return { ok: false, error: 'not_enrolled' };
