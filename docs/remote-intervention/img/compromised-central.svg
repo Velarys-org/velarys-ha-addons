@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 514" width="1000" height="514" role="img" aria-labelledby="t d">
+<title id="t">If the Velarys central is fully compromised</title>
+<desc id="d">What an attacker who owns the Velarys central server cannot do, because the hub enforces it with keys the central does not hold, and what it still can do.</desc>
+<style>
+.bg{fill:#fff}
+.h{font:600 16px -apple-system,'Segoe UI',Helvetica,Arial,sans-serif;fill:#211f1c}
+.lbl{font:600 11px -apple-system,'Segoe UI',Helvetica,Arial,sans-serif;fill:#8a847a;letter-spacing:.08em}
+.no{fill:#e9fdf5;stroke:#18b97c;stroke-width:1.2}
+.yes{fill:#fff4ef;stroke:#d9805a;stroke-width:1.2}
+.t{font:600 13px -apple-system,'Segoe UI',Helvetica,Arial,sans-serif;fill:#211f1c}
+.s{font:12px -apple-system,'Segoe UI',Helvetica,Arial,sans-serif;fill:#5f5a52}
+.x{stroke:#0d7a52;stroke-width:2.2;stroke-linecap:round}
+.c{fill:none;stroke:#b4532a;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.foot{font:12px -apple-system,'Segoe UI',Helvetica,Arial,sans-serif;fill:#3c3832}
+</style>
+<rect class="bg" width="1000" height="514"/>
+<text class="lbl" x="20" y="30">THREAT MODEL</text>
+<text class="h" x="20" y="52">An attacker owns the Velarys central: database, sealing key, admin UI</text>
+<text class="lbl" x="20" y="76">CANNOT · ENFORCED BY THE HUB</text>
+<text class="lbl" x="560" y="76">CAN</text>
+<rect class="no" x="20" y="86" width="510" height="38" rx="3"/>
+<path class="x" d="M36 99 l12 12 M48 99 l-12 12"/>
+<text class="t" x="62" y="102">Open a session</text><text class="s" x="62" y="118">only the customer's click in the panel does</text>
+<rect class="no" x="20" y="132" width="510" height="38" rx="3"/>
+<path class="x" d="M36 145 l12 12 M48 145 l-12 12"/>
+<text class="t" x="62" y="148">Authorise a technician</text><text class="s" x="62" y="164">the list must carry the manager's passkey signature</text>
+<rect class="no" x="20" y="178" width="510" height="38" rx="3"/>
+<path class="x" d="M36 191 l12 12 M48 191 l-12 12"/>
+<text class="t" x="62" y="194">Replay an older list</text><text class="s" x="62" y="210">the hub refuses anything issued before its current list</text>
+<rect class="no" x="20" y="224" width="510" height="38" rx="3"/>
+<path class="x" d="M36 237 l12 12 M48 237 l-12 12"/>
+<text class="t" x="62" y="240">Divert the tunnel</text><text class="s" x="62" y="256">the hub only runs a token for the signed tunnelId</text>
+<rect class="no" x="20" y="270" width="510" height="38" rx="3"/>
+<path class="x" d="M36 283 l12 12 M48 283 l-12 12"/>
+<text class="t" x="62" y="286">Extend a session</text><text class="s" x="62" y="302">expiry is the hub's own timer; no renewal exists</text>
+<rect class="no" x="20" y="316" width="510" height="38" rx="3"/>
+<path class="x" d="M36 329 l12 12 M48 329 l-12 12"/>
+<text class="t" x="62" y="332">Write free text to the panel</text><text class="s" x="62" y="348">replies must be passkey-signed, keys pinned in the add-on</text>
+<rect class="no" x="20" y="362" width="510" height="38" rx="3"/>
+<path class="x" d="M36 375 l12 12 M48 375 l-12 12"/>
+<text class="t" x="62" y="378">Impersonate a known hub to a technician</text><text class="s" x="62" y="394">yarn connect pinned each hub key at first contact</text>
+<rect class="no" x="20" y="408" width="510" height="38" rx="3"/>
+<path class="x" d="M36 421 l12 12 M48 421 l-12 12"/>
+<text class="t" x="62" y="424">Reach /data through the connector</text><text class="s" x="62" y="440">separate AppArmor profile denies it</text>
+<rect class="yes" x="560" y="86" width="420" height="38" rx="3"/>
+<path class="c" d="M574 106 l5 6 l10 -12"/>
+<text class="t" x="600" y="102">Read what is sealed for it</text><text class="s" x="600" y="118">session passwords, customer notes, activity logs</text>
+<rect class="yes" x="560" y="132" width="420" height="38" rx="3"/>
+<path class="c" d="M574 152 l5 6 l10 -12"/>
+<text class="t" x="600" y="148">Withhold or end the service</text><text class="s" x="600" y="164">refuse the open, post “intervention done”</text>
+<rect class="yes" x="560" y="178" width="420" height="38" rx="3"/>
+<path class="c" d="M574 198 l5 6 l10 -12"/>
+<text class="t" x="600" y="194">Phish the manager while signing</text><text class="s" x="600" y="210">known limit: sign an unintended list, for one hub</text>
+<rect class="yes" x="560" y="224" width="420" height="38" rx="3"/>
+<path class="c" d="M574 244 l5 6 l10 -12"/>
+<text class="t" x="600" y="240">Show fake data in its admin UI</text><text class="s" x="600" y="256">to Velarys staff, not to the customer</text>
+<text class="foot" x="560" y="288">The sealing key protects secrets from the provider,</text>
+<text class="foot" x="560" y="306">database dumps and logs, not from the central itself.</text>
+<text class="foot" x="560" y="334">What it reads is bounded in time: the password only</text>
+<text class="foot" x="560" y="352">works while the customer keeps a session open, and</text>
+<text class="foot" x="560" y="370">only from a key on the manager-signed list.</text>
+<text class="foot" x="20" y="492">Trust anchors outside the central: the hub’s own Ed25519 key, the manager’s passkey (public key pinned in the add-on),</text>
+<text class="foot" x="20" y="508">the technician’s workstation key, and the tunnel provider API token, kept on the manager’s workstation only.</text>
+</svg>

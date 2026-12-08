@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 560" width="1000" height="560" role="img" aria-labelledby="t d">
+<title id="t">Encryption layers and who can read what</title>
+<desc id="d">Intervention traffic is wrapped in TLS 1.3 with mutual authentication from the technician's workstation to the relay inside the add-on; the tunnel provider only decrypts the outer transport layer and sees ciphertext. Requests from the hub to the central are TLS to the provider's edge and signed with the hub's Ed25519 key; passwords, customer messages and the activity log are additionally sealed with HPKE for the central only.</desc>
+<style>
+.bg{fill:#fff}
+.h{font:600 15px -apple-system,'Segoe UI',Helvetica,Arial,sans-serif;fill:#211f1c}
+.lbl{font:600 11px -apple-system,'Segoe UI',Helvetica,Arial,sans-serif;fill:#8a847a;letter-spacing:.08em}
+.node{fill:#f7f7f5;stroke:#bdb8af;stroke-width:1.5}
+.node-edge{fill:#fff8e8;stroke:#e0b75a;stroke-width:1.5}
+.node-home{fill:#e9fdf5;stroke:#18b97c;stroke-width:1.5}
+.nt{font:600 13px -apple-system,'Segoe UI',Helvetica,Arial,sans-serif;fill:#211f1c}
+.ns{font:12px -apple-system,'Segoe UI',Helvetica,Arial,sans-serif;fill:#5f5a52}
+.outer{fill:#f1ede6;stroke:#cfc8bb;stroke-width:1}
+.inner{fill:#2bf0a5;opacity:.85}
+.seal{fill:#18b97c}
+.sig{fill:none;stroke:#211f1c;stroke-width:1.5;stroke-dasharray:2 4}
+.clear{fill:url(#hatch);stroke:#cfc8bb;stroke-width:1}
+.bt{font:600 12px -apple-system,'Segoe UI',Helvetica,Arial,sans-serif;fill:#0b4d35}
+.bw{font:600 12px -apple-system,'Segoe UI',Helvetica,Arial,sans-serif;fill:#ffffff}
+.bo{font:12px -apple-system,'Segoe UI',Helvetica,Arial,sans-serif;fill:#6f6a61}
+.foot{font:12px -apple-system,'Segoe UI',Helvetica,Arial,sans-serif;fill:#3c3832}
+.fh{font:600 12px -apple-system,'Segoe UI',Helvetica,Arial,sans-serif;fill:#211f1c}
+</style>
+<defs><pattern id="hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" fill="#fbfaf8"/><path d="M0 0 V 8" stroke="#ddd7cc" stroke-width="3"/></pattern></defs>
+<rect class="bg" width="1000" height="560"/>
+
+<!-- ROW 1 -->
+<text class="lbl" x="20" y="30">DURING A SESSION</text>
+<text class="h" x="20" y="50">Technician ↔ customer's Home Assistant</text>
+<rect class="node" x="20" y="70" width="150" height="52" rx="3"/>
+<text class="nt" x="32" y="92">Workstation</text>
+<text class="ns" x="32" y="110">yarn connect</text>
+<rect class="node-edge" x="330" y="70" width="170" height="52" rx="3"/>
+<text class="nt" x="342" y="92">Provider edge</text>
+<text class="ns" x="342" y="110">gateway + tunnel</text>
+<rect class="node-home" x="620" y="70" width="170" height="52" rx="3"/>
+<text class="nt" x="632" y="92">Add-on relay</text>
+<text class="ns" x="632" y="110">connector → :8443</text>
+<rect class="node" x="850" y="70" width="130" height="52" rx="3"/>
+<text class="nt" x="862" y="92">HA Core</text>
+<text class="ns" x="862" y="110">:8123</text>
+
+<rect class="outer" x="95" y="140" width="610" height="56" rx="28"/>
+<text class="bo" x="120" y="160">outer layer: transport TLS, opened by the provider at its edge</text>
+<rect class="inner" x="110" y="168" width="580" height="22" rx="11"/>
+<text class="bt" x="128" y="183">TLS 1.3 + mutual auth · keys only at both ends · the provider relays ciphertext</text>
+<rect class="clear" x="705" y="160" width="210" height="30" rx="4"/>
+<text class="bo" x="716" y="180">clear, container network</text>
+<text class="ns" x="716" y="212">never leaves the device; read by</text>
+<text class="ns" x="716" y="228">the activity tap, nothing else</text>
+
+<!-- ROW 2 -->
+<text class="lbl" x="20" y="282">ALWAYS</text>
+<text class="h" x="20" y="302">Hub → Velarys central</text>
+<rect class="node-home" x="20" y="322" width="150" height="52" rx="3"/>
+<text class="nt" x="32" y="344">Add-on agent</text>
+<text class="ns" x="32" y="362">outbound HTTPS</text>
+<rect class="node-edge" x="330" y="322" width="170" height="52" rx="3"/>
+<text class="nt" x="342" y="344">Provider edge</text>
+<text class="ns" x="342" y="362">TLS terminated here</text>
+<rect class="node" x="620" y="322" width="170" height="52" rx="3"/>
+<text class="nt" x="632" y="344">Central</text>
+<text class="ns" x="632" y="362">holds the HPKE key</text>
+
+<rect class="outer" x="95" y="392" width="610" height="98" rx="20"/>
+<text class="bo" x="120" y="412">TLS to the provider's edge: heartbeat fields readable there</text>
+<rect class="sig" x="110" y="422" width="580" height="24" rx="12"/>
+<text class="fh" x="128" y="438">every request signed by the hub's Ed25519 key (RFC 9421): origin + integrity</text>
+<rect class="seal" x="110" y="456" width="580" height="24" rx="12"/>
+<text class="bw" x="128" y="472">HPKE, sealed for the central: passwords, customer messages, activity log</text>
+
+<!-- legend / who reads -->
+<text class="fh" x="20" y="524">Provider can read:</text>
+<text class="foot" x="150" y="524">who connected and when, byte counts, heartbeat fields (versions, health summary), ticket statuses, template-reply codes.</text>
+<text class="fh" x="20" y="544">It cannot read:</text>
+<text class="foot" x="150" y="544">the intervention session, passwords, what the customer writes, what the technician did.</text>
+</svg>
