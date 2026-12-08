@@ -261,8 +261,12 @@ describe('compte de maintenance', () => {
 
 /** Faux relais : compte les connexions que le test simule. */
 /** Intervenants autorisés de test (liste déjà vérifiée). */
+const TUNNEL_ID = '0c4a7d2e-5b6f-4a1c-9d8e-7f6a5b4c3d2e';
+/** Jeton de connecteur cloudflared factice : base64 de `{a, t, s}`, `t` désignant le tunnel. */
+const tunnelToken = (t: string) => Buffer.from(JSON.stringify({ a: 'f'.repeat(32), t, s: Buffer.alloc(32, 7).toString('base64') })).toString('base64');
 const TECHS = {
   issuedAt: '2026-12-01T08:00:00.000Z',
+  tunnelId: TUNNEL_ID,
   technicians: [{ id: '11111111-1111-4111-8111-111111111111', name: 'Julien', spkiSha256: 'ab'.repeat(32) }],
 };
 
@@ -751,32 +755,64 @@ describe('relevé d’activité de la session', () => {
 });
 
 describe('tunnel de la session', () => {
-  it('démarre avec le jeton du central et s’arrête à la fermeture', async () => {
+  function tunnelService(token: string, technicians: InterventionStore['technicians'] = TECHS) {
     const ha = new FakeHa();
-    let store: InterventionStore = { accountUserId: null, active: null, history: [], available: true, unreported: [], technicians: TECHS };
+    const box = { store: { accountUserId: null, active: null, history: [], available: true, unreported: [], technicians } as InterventionStore };
     const started: string[] = [];
     let stopped = 0;
     const svc = new InterventionService({
       ha: { ...createHaActions(async () => ha.ws(), { pollMs: 1 }), notify: async () => undefined, logbook: async () => undefined },
       startRelay: fakeRelay().start,
-      loadStore: async () => structuredClone(store),
+      loadStore: async () => structuredClone(box.store),
       saveStore: async (s) => {
-        store = structuredClone(s);
+        box.store = structuredClone(s);
       },
-      onOpened: async () => ({ tunnelToken: 'jeton-du-tunnel', ticketId: TICKET_ID }),
-      startTunnel: (token) => {
-        started.push(token);
+      onOpened: async () => ({ tunnelToken: token, ticketId: TICKET_ID }),
+      startTunnel: (t) => {
+        started.push(t);
         return { state: () => 'connected', stop: async () => void (stopped += 1) };
       },
     });
-    await svc.open(HOUR, { id: null, name: null });
-    await svc.settled();
-    expect(started).toEqual(['jeton-du-tunnel']);
-    expect((await svc.status()).tunnel).toBe('connected');
-    await svc.close('customer');
-    expect(stopped).toBe(1);
-    expect((await svc.status()).tunnel).toBe('none');
-    expect(JSON.stringify(store)).not.toContain('jeton-du-tunnel');
+    return { ha, box, started, svc, stopped: () => stopped };
+  }
+
+  it('démarre avec le jeton du tunnel signé et s’arrête à la fermeture', async () => {
+    const token = tunnelToken(TUNNEL_ID);
+    const t = tunnelService(token);
+    await t.svc.open(HOUR, { id: null, name: null });
+    await t.svc.settled();
+    expect(t.started).toEqual([token]);
+    expect((await t.svc.status()).tunnel).toBe('connected');
+    await t.svc.close('customer');
+    expect(t.stopped()).toBe(1);
+    expect((await t.svc.status()).tunnel).toBe('none');
+    expect(JSON.stringify(t.box.store)).not.toContain(token);
+  });
+
+  it('refuse le jeton d’un autre tunnel : rien ne démarre, le compte est désactivé', async () => {
+    // Central compromis : il remet le jeton d'un tunnel à lui, qui mènerait droit à Home Assistant.
+    const t = tunnelService(tunnelToken('99999999-9999-4999-8999-999999999999'));
+    await t.svc.open(HOUR, { id: null, name: null });
+    await t.svc.settled();
+    expect(t.started).toEqual([]);
+    expect(await t.svc.status()).toMatchObject({ phase: 'idle', error: 'tunnel_mismatch', session: null });
+    expect(t.ha.maintenance!.is_active).toBe(false);
+  });
+
+  it('refuse tout jeton quand la liste signée ne nomme aucun tunnel', async () => {
+    const t = tunnelService(tunnelToken(TUNNEL_ID), { ...TECHS, tunnelId: null });
+    await t.svc.open(HOUR, { id: null, name: null });
+    await t.svc.settled();
+    expect(t.started).toEqual([]);
+    expect((await t.svc.status()).error).toBe('tunnel_mismatch');
+  });
+
+  it('une liste de l’ancien format (sans tunnel) n’offre plus l’intervention', async () => {
+    const { tunnelId: _, ...legacy } = TECHS;
+    const t = tunnelService(tunnelToken(TUNNEL_ID), legacy);
+    expect((await t.svc.status()).available).toBe(false);
+    expect(await t.svc.open(HOUR, { id: null, name: null })).toEqual({ ok: false, error: 'not_available' });
+    expect(t.started).toEqual([]);
   });
 });
 

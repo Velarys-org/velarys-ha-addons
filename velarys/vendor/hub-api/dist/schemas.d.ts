@@ -527,9 +527,11 @@ export type HubError = Type.Static<typeof HubError>;
 /** Liste signée d'intervenants (`technicians.ts`), telle qu'elle voyage. */
 export declare const SignedTechnicianListSchema: Type.TObject<{
     statement: Type.TObject<{
-        v: Type.TLiteral<1>;
-        kind: Type.TLiteral<"velarys.technicians/1">;
+        v: Type.TLiteral<2>;
+        kind: Type.TLiteral<"velarys.technicians/2">;
         hubId: Type.TString;
+        /** Contrat 0.8.0 : le tunnel du hub, seul dont il acceptera un jeton ; `null` = aucun. */
+        tunnelId: Type.TUnion<[Type.TString, Type.TNull]>;
         issuedAt: Type.TString;
         technicians: Type.TArray<Type.TObject<{
             id: Type.TString;

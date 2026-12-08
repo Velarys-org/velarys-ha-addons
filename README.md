@@ -25,9 +25,14 @@ dans ce dépôt : la sécurité tient aux clés.
   rejette une signature invalide ou rejouée.
 - Le contenu d'un battement est fixé par un contrat versionné
   ([`vendor/hub-api/`](velarys/vendor/hub-api/)) ; le central refuse tout champ qui n'y figure pas.
-- Uniquement des requêtes HTTPS sortantes : ni port exposé, ni interface web.
-- Le profil [`apparmor.txt`](velarys/apparmor.txt) limite la lecture à `/app`, l'écriture à `/data`
-  et interdit de lancer un autre programme que Node.
+- Uniquement des connexions sortantes : aucun port exposé. Le panneau passe par l'ingress de Home
+  Assistant, joignable seulement depuis Home Assistant, après connexion.
+- Le profil [`apparmor.txt`](velarys/apparmor.txt) limite la lecture à `/app` et l'écriture à
+  `/data`. Le seul programme lancé hors Node est le connecteur Cloudflare (`cloudflared`, épinglé par
+  empreinte SHA-256), pendant une intervention seulement, dans un profil plus étroit, sans accès à
+  `/data`.
+- L'intervention à distance (branche `beta`) : architecture, clés et modèle de menace, en anglais,
+  dans [`docs/remote-intervention/`](docs/remote-intervention/).
 
 Pour signaler une faille, écrire à [contact@velarys.fr](mailto:contact@velarys.fr) plutôt que d'ouvrir
 une issue publique.

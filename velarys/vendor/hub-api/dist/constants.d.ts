@@ -1,5 +1,5 @@
 /** Version du contrat, recopiée dans l'add-on avec le package vendorisé. */
-export declare const HUB_API_VERSION = "0.7.0";
+export declare const HUB_API_VERSION = "0.8.0";
 /** Routes publiques, les seules que le tunnel Cloudflare publie (préfixe `/v1/hub/`). */
 export declare const HUB_PATHS: {
     readonly enroll: '/v1/hub/enroll';

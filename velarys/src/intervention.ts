@@ -6,7 +6,7 @@ import { createSessionCert, type SessionCert } from './cert.js';
 import type { HaActions, HaLocale } from './ha-actions.js';
 import { log } from './log.js';
 import { INTERVENTION_FILE } from './paths.js';
-import type { Technician } from '@velarys/hub-api';
+import { tokenMatchesTunnel, type Technician } from '@velarys/hub-api';
 import type { AuthorizedPeer, Relay } from './relay.js';
 import type { Tunnel, TunnelState } from './tunnel.js';
 
@@ -38,7 +38,9 @@ export type InterventionError =
   | 'relay_failed'
   | 'account_failed'
   | 'account_conflict'
-  | 'central_failed';
+  | 'central_failed'
+  /** Le jeton de tunnel remis par le central ne désigne pas le tunnel signé par le gérant. */
+  | 'tunnel_mismatch';
 
 export interface SessionRecord {
   id: string;
@@ -85,7 +87,17 @@ export interface InterventionStore {
    * Intervenants autorisés, d'après la dernière liste signée par une passkey de gérant et vérifiée
    * sur ce hub. `null` = aucune liste : le relais refuse toute connexion.
    */
-  technicians?: { issuedAt: string; technicians: Technician[] } | null;
+  /**
+   * Liste en vigueur, déjà vérifiée. `tunnelId` (contrat 0.8.0) : le seul tunnel dont un jeton sera
+   * accepté ; absent pour une liste de l'ancien format, qui n'offre plus l'intervention.
+   */
+  technicians?: TechnicianListState | null;
+}
+
+export interface TechnicianListState {
+  issuedAt: string;
+  tunnelId?: string | null;
+  technicians: Technician[];
 }
 
 const emptyStore = (): InterventionStore => ({ accountUserId: null, active: null, history: [], available: false, unreported: [], technicians: null });
@@ -248,17 +260,21 @@ export class InterventionService {
     return this.storeLoad;
   }
 
-  /** Offerte si le central dit le tunnel prêt **et** si une liste signée autorise au moins un intervenant. */
+  /**
+   * Offerte si le central dit le tunnel prêt **et** si une liste signée autorise au moins un
+   * intervenant, au format qui nomme le tunnel (contrat 0.8.0).
+   */
   private isAvailable(): boolean {
     if (this.deps.available) return this.deps.available();
-    return (this.store?.available ?? false) && (this.store?.technicians?.technicians.length ?? 0) > 0;
+    const list = this.store?.technicians;
+    return (this.store?.available ?? false) && (list?.technicians.length ?? 0) > 0 && list?.tunnelId !== undefined;
   }
 
   /**
    * Nouvelle liste d'intervenants, déjà vérifiée (signature de gérant, ce hub, pas plus ancienne). Les
    * connexions d'un intervenant retiré sont coupées sur-le-champ.
    */
-  async setTechnicians(list: { issuedAt: string; technicians: Technician[] }): Promise<void> {
+  async setTechnicians(list: TechnicianListState): Promise<void> {
     const store = await this.getStore();
     if (store.technicians?.issuedAt === list.issuedAt) return;
     store.technicians = list;
@@ -463,6 +479,12 @@ export class InterventionService {
           await this.deps.onTicket?.(session.ticketId, noteText, session.openedAt).catch((e: Error) =>
             log.warning('Intervention : copie locale du fil impossible', { detail: e.message }),
           );
+        }
+        // Le jeton doit désigner le tunnel que la passkey du gérant a signé avec la liste : un central
+        // compromis ne peut pas brancher ce hub sur un tunnel à lui, routé droit vers Home Assistant.
+        if (this.tunnelToken && !tokenMatchesTunnel(this.tunnelToken, store.technicians?.tunnelId ?? null)) {
+          this.tunnelToken = null;
+          return fail('tunnel_mismatch', 'le jeton remis ne désigne pas le tunnel signé par le gérant');
         }
         // Sans jeton (central de développement), l'accès reste en réseau local, par le relais seul.
         if (this.tunnelToken && this.deps.startTunnel) this.tunnel = this.deps.startTunnel(this.tunnelToken);

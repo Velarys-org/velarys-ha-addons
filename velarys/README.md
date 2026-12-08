@@ -54,8 +54,9 @@ le serveur Velarys refuse tout message qui en sortirait.
   de se faire passer pour votre installation.
 - La clé d'activation ne sert qu'une fois, expire après quelques heures et disparaît de la
   configuration dès qu'elle a servi.
-- L'add-on est confiné à ses propres fichiers et ne peut lancer aucun autre programme. Home
-  Assistant lui attribue la note de sécurité maximale, 8 sur 8.
+- L'add-on est confiné à ses propres fichiers. Le seul autre programme qu'il peut lancer est le
+  connecteur de Cloudflare, pendant une intervention seulement, dans un cadre plus étroit encore.
+  Home Assistant lui attribue la note de sécurité maximale, 8 sur 8.
 - Le code est public, sous licence MIT :
   [github.com/Velarys-org/velarys-ha-addons](https://github.com/Velarys-org/velarys-ha-addons).
 

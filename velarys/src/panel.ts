@@ -60,6 +60,7 @@ const INTERVENTION_STATUS: Record<InterventionError, number> = {
   account_failed: 502,
   account_conflict: 409,
   central_failed: 502,
+  tunnel_mismatch: 502,
 };
 
 const MAX_BODY = 32 * 1024;

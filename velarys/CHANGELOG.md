@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.0-beta.3
+
+- Sécurité de l'intervention à distance : la machine n'accepte plus que le tunnel que Velarys a
+  autorisé pour votre installation, nommé dans la liste des intervenants qu'il signe. Si on lui en
+  remet un autre, rien ne s'ouvre et le panneau vous le dit. Velarys doit signer de nouveau la liste
+  de votre installation après cette mise à jour.
+
 ## 0.4.0-beta.2
 
 - Tant que l'installation n'est pas reliée à Velarys, le panneau dit quoi faire : coller la clé

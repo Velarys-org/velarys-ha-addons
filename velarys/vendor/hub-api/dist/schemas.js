@@ -366,9 +366,11 @@ export const HubError = Type.Object({
 /** Liste signée d'intervenants (`technicians.ts`), telle qu'elle voyage. */
 export const SignedTechnicianListSchema = Type.Object({
     statement: Type.Object({
-        v: Type.Literal(1),
-        kind: Type.Literal('velarys.technicians/1'),
+        v: Type.Literal(2),
+        kind: Type.Literal('velarys.technicians/2'),
         hubId: Type.String({ format: 'uuid' }),
+        /** Contrat 0.8.0 : le tunnel du hub, seul dont il acceptera un jeton ; `null` = aucun. */
+        tunnelId: Type.Union([Type.String({ format: 'uuid' }), Type.Null()]),
         issuedAt: Type.String({ format: 'date-time' }),
         technicians: Type.Array(Type.Object({
             id: Type.String({ format: 'uuid' }),

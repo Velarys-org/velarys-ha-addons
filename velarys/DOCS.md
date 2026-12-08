@@ -93,7 +93,9 @@ La connexion passe par un tunnel Cloudflare réservé à votre installation, ouv
 l'intervention. Elle est chiffrée jusqu'à votre machine : Cloudflare transporte un flux qu'il ne
 peut pas lire. Pour y entrer, il faut s'identifier auprès de Cloudflare avec une double
 authentification, puis présenter une clé que Velarys a autorisée pour votre installation ; la
-machine vérifie elle-même cette clé et la signature de Velarys.
+machine vérifie elle-même cette clé et la signature de Velarys. Elle vérifie aussi que le tunnel
+qu'on lui remet est bien celui que Velarys a autorisé : même quelqu'un qui prendrait la main sur les
+serveurs de Velarys ne pourrait pas la brancher sur un autre.
 
 Pour chaque intervention, Velarys garde la preuve de votre accord : l'heure, la durée, et une
 empreinte du compte Home Assistant qui l'a donné, sans son nom. Il reçoit aussi le mot de passe du

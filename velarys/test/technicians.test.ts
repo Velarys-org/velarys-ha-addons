@@ -99,9 +99,10 @@ describe('liste reçue avec le battement', () => {
       fetchImpl: (async () => new Response(JSON.stringify({ keys }))) as typeof fetch,
     });
   const list = (over: Partial<TechnicianListStatement> = {}): TechnicianListStatement => ({
-    v: 1 as const,
+    v: 2 as const,
     kind: TECHNICIAN_LIST_KIND as typeof TECHNICIAN_LIST_KIND,
     hubId: HUB,
+    tunnelId: '0C4A7D2E-5B6F-4A1C-9D8E-7F6A5B4C3D2E',
     issuedAt: '2026-12-01T10:00:00.000Z',
     technicians: [{ id: randomUUID(), name: 'Julien', spkiSha256: 'ab'.repeat(32) }],
     ...over,
@@ -111,7 +112,7 @@ describe('liste reçue avec le battement', () => {
     const manager = new FakeAuthenticator();
     const statement = list();
     const applied = await reporterFor(manager).technicians(manager.signTechnicians(statement), null);
-    expect(applied).toEqual({ issuedAt: statement.issuedAt, technicians: statement.technicians });
+    expect(applied).toEqual({ issuedAt: statement.issuedAt, tunnelId: '0c4a7d2e-5b6f-4a1c-9d8e-7f6a5b4c3d2e', technicians: statement.technicians });
   });
 
   it('ignorée : déjà appliquée, plus ancienne, autre hub, passkey non gérante, inconnue', async () => {

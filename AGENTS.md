@@ -113,7 +113,13 @@ ici : ce dépôt ne porte ni chemin local, ni infrastructure, ni donnée client.
   (TLS mutuel) et n'accepte que les clés de la liste du hub, **signée par une passkey de gérant**
   (`manager` dans `PINNED_REPLY_KEYS`) et vérifiée ici (`intervention-central.ts`, `technicians`) :
   ce hub, pas plus ancienne que la liste appliquée. Un central compromis ne peut ni ajouter quelqu'un
-  ni rejouer une ancienne liste. Sans liste non vide, l'intervention n'est pas offerte. Une nouvelle
+  ni rejouer une ancienne liste. Sans liste non vide, l'intervention n'est pas offerte.
+  **Tunnel signé** (contrat 0.8.0, `velarys.technicians/2`) : la liste nomme aussi le tunnel du hub
+  (`tunnelId`), et `doOpen` ne lance `cloudflared` qu'avec un jeton qui le désigne
+  (`tokenMatchesTunnel`, champ `t` du jeton) ; sinon la session est annulée (`tunnel_mismatch`),
+  compte désactivé. Sans cela, un central compromis pouvait remettre, pendant une session ouverte par
+  le client, le jeton d'un tunnel à lui, routé droit vers HA (connexion vue comme locale), sans
+  Access ni relais. Une liste de l'ancien format n'offre plus l'intervention. Une nouvelle
   liste coupe aussitôt les connexions d'un intervenant retiré. Le client voit le prénom de qui est
   connecté (« Julien, de Velarys ») ; le relevé note qui a fait quoi. Depuis le contrat 0.7.0, le
   battement remonte aussi les **identifiants** des intervenants connectés (`connectedTechnicians`,

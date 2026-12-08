@@ -29,7 +29,7 @@ import Value from 'typebox/value';
  * Ce que le hub dit au central d'une intervention (contrat 0.6.0) : la preuve de l'accord du client
  * à l'ouverture, puis la fin. Le mot de passe du compte de maintenance part scellé pour le central,
  * l'empreinte du certificat de la session part signée par la clé du hub : le poste de Velarys la
- * vérifie lui-même, sans croire le central sur parole.
+ * vérifie lui-même, avec la clé du hub qu'il a épinglée à sa première connexion (`yarn connect`).
  */
 export interface CentralReporterDeps {
   centralUrl: string;
@@ -94,7 +94,10 @@ export function centralReporter(deps: CentralReporterDeps) {
      * par une passkey de gérant épinglée (production) ou connue du central de test, pour ce hub, et pas
      * plus ancienne que celle en vigueur. Renvoie la liste à appliquer, ou `null`.
      */
-    async technicians(raw: unknown, appliedIssuedAt: string | null): Promise<{ issuedAt: string; technicians: Technician[] } | null> {
+    async technicians(
+      raw: unknown,
+      appliedIssuedAt: string | null,
+    ): Promise<{ issuedAt: string; tunnelId: string | null; technicians: Technician[] } | null> {
       if (raw === undefined || raw === null) return null;
       if (!Value.Check(SignedTechnicianListSchema, raw)) {
         log.warning('Liste d’intervenants hors contrat, ignorée');
@@ -109,7 +112,7 @@ export function centralReporter(deps: CentralReporterDeps) {
         log.warning('Liste d’intervenants refusée', { reason: verdict.reason });
         return null;
       }
-      return { issuedAt: signed.statement.issuedAt, technicians: signed.statement.technicians };
+      return { issuedAt: signed.statement.issuedAt, tunnelId: signed.statement.tunnelId?.toLowerCase() ?? null, technicians: signed.statement.technicians };
     },
 
     /**
